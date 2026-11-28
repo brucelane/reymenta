@@ -5,7 +5,7 @@ import { TabView, type ClockAt } from './TabView';
 import { Showcase } from './Showcase';
 import { connect, fromShowLink, gateOpensAt, isNativeApp, phoneId, savedServer, saveServer, saveShowCode, showCode, type Connection, type Status } from './connection';
 import { discoverServer, probe } from './discovery';
-import { ScenePreview, VisualPick } from './jam/VisualPick';
+import { ScenePreview, VisualPick, hasScenePreview } from './jam/VisualPick';
 import { initialLang, saveLang, texts, type Lang } from './i18n';
 import { debugSensors, demoMotion, requestMotionPermission, startMotion, type Motion } from './sensors';
 
@@ -273,7 +273,7 @@ export function App() {
       {playBadge}{langSwitch}
       <header>
         <button className="tab-toggle home-btn" onClick={goHome}>{t.home}</button>
-        {me ?<>{me.avatar !== undefined && me.avatar >= 0 && <img className="avatar" src={`${import.meta.env.BASE_URL}avatars/${avatarFile(me.avatar)}`} alt="" />}<span className="who"><span className="youare">{t.youAre}</span> <b className="name">{me.name[lang]}</b></span><span className="place">{t.place(me.slot, me.count)}</span></> : <span>{waiting ? t.waiting : t.joining}</span>}
+        {me ?<>{me.avatar !== undefined && me.avatar >= 0 && <img className="avatar" src={`${import.meta.env.BASE_URL}avatars/${avatarFile(me.avatar)}`} alt="" />}<span className="who"><b className="name" title={t.youAre}>{me.name[lang]}</b></span><span className="place">{t.place(me.slot, me.count)}</span></> : <span>{waiting ? t.waiting : t.joining}</span>}
         {status !== 'open' && me && <span className="warn">{t.reconnecting}</span>}
         {me && <button className={`tab-toggle${tabOpen ? ' on' : ''}`} onClick={toggleTab}>{t.tab}</button>}
         {me && <button className={`tab-toggle${tunerOpen ? ' on' : ''}`} onClick={() => setTunerOpen((o) => !o)}>{t.tuner}</button>}
@@ -334,7 +334,7 @@ export function App() {
             x={touch.current.to ? touch.current.px : 0.5 + m.tx * 0.4} y={touch.current.to ? touch.current.py : 0.5 + m.ty * 0.4} />
         )}
         {/* the pad's own circle, unless the chosen Jam scene draws its preview (eyes, constellation) */}
-        {!(jamMode && jamVisual === 'pad' && jamVis && myScene >= 0 && /yeux|eye|constell/i.test(jamVis.scenes[myScene] ?? '')) && <div
+        {!(jamMode && jamVisual === 'pad' && jamVis && myScene >= 0 && hasScenePreview(jamVis.scenes[myScene] ?? '')) && <div
           className="dot"
           style={{
             left: `${50 + m.tx * 40}%`, top: `${50 + m.ty * 40}%`,

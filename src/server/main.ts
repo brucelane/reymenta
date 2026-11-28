@@ -286,12 +286,11 @@ function onJam(id: string, msg: ReturnType<typeof parsePhoneMessage>) {
 const jamLeave = (id: string) => {
   if (jamPhones.delete(id)) { jam?.leave(id); jamDirty = true; if (visuals?.leave(id) !== undefined) sendVisuals(); }
 };
-// the visuals' fade, 10 times a second: weight index = iWeight0 (31) + the scene's fbo
-const IWEIGHT0 = 31;
+// the visuals' fade, 10 times a second: the fbo weights and the ubershader's scene uniform (visualVote.ts)
 setInterval(() => {
   if (!visuals) return;
   const moved = visuals.step(cinderFolderName === visuals.cfg.folder);
-  if (moved.length && cinder.connected) cinder.sendUniforms(moved.map((m) => ({ name: IWEIGHT0 + m.weight, value: m.value })));
+  if (moved.length && cinder.connected) cinder.sendUniforms(moved.map((m) => ({ name: m.index, value: m.value })));
 }, 100);
 
 function onRelayed(raw: string) {

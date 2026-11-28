@@ -55,5 +55,65 @@ export function ScenePreview({ name, x, y, hue }: { name: string; x: number; y: 
       </svg>
     );
   }
+  const sx = 10 + x * 80, sy = 10 + y * 80;
+  if (/vague|wave/.test(n)) {
+    // rings spreading from the finger
+    return (
+      <svg className="scene-preview" viewBox="0 0 100 100" aria-hidden="true">
+        {[8, 18, 28, 38].map((r, i) => <circle key={i} cx={sx} cy={sy} r={r} fill="none" stroke={color} strokeOpacity={0.8 - i * 0.18} strokeWidth="1.5" />)}
+      </svg>
+    );
+  }
+  if (/auror/.test(n)) {
+    // curtains bent by the tilt
+    const bend = (x - 0.5) * 30;
+    return (
+      <svg className="scene-preview" viewBox="0 0 100 100" aria-hidden="true">
+        {[0, 1, 2].map((k) => (
+          <path key={k} d={`M0 ${40 + k * 8} C 30 ${25 + k * 8 + bend} 70 ${55 + k * 8 - bend} 100 ${38 + k * 8}`} fill="none"
+            stroke={k === 1 ? '#a35cff' : '#3dffa0'} strokeOpacity="0.8" strokeWidth="4" strokeLinecap="round" />
+        ))}
+      </svg>
+    );
+  }
+  if (/artifice|firework/.test(n)) {
+    // a burst over the finger
+    return (
+      <svg className="scene-preview" viewBox="0 0 100 100" aria-hidden="true">
+        {Array.from({ length: 12 }, (_, i) => {
+          const a = (i / 12) * Math.PI * 2;
+          return <line key={i} x1={sx + Math.cos(a) * 6} y1={sy + Math.sin(a) * 6} x2={sx + Math.cos(a) * 18} y2={sy + Math.sin(a) * 18} stroke={color} strokeWidth="1.6" strokeLinecap="round" />;
+        })}
+        <circle cx={sx} cy={sy} r="3" fill="#fff" />
+      </svg>
+    );
+  }
+  if (/kal[eé]ido/.test(n)) {
+    // a mirrored star turned by the finger
+    const turn = (x - 0.5) * 120;
+    return (
+      <svg className="scene-preview" viewBox="0 0 100 100" aria-hidden="true">
+        <g transform={`rotate(${turn} 50 50)`}>
+          {Array.from({ length: 6 }, (_, i) => (
+            <path key={i} d="M50 50 L58 22 L50 12 L42 22 Z" fill={color} fillOpacity={i % 2 ? 0.45 : 0.85} transform={`rotate(${i * 60} 50 50)`} />
+          ))}
+        </g>
+      </svg>
+    );
+  }
+  if (/fil|string/.test(n)) {
+    // a string from the finger to the centre
+    const mx = (sx + 50) / 2 + (sy - 50) * 0.15, my = (sy + 50) / 2 - (sx - 50) * 0.15;
+    return (
+      <svg className="scene-preview" viewBox="0 0 100 100" aria-hidden="true">
+        <path d={`M${sx} ${sy} Q ${mx} ${my} 50 50`} fill="none" stroke={color} strokeWidth="1.6" />
+        <circle cx="50" cy="50" r="3" fill="#fff4d6" />
+        <circle cx={sx} cy={sy} r="3.5" fill={color} />
+      </svg>
+    );
+  }
   return null; // circles: the pad's own dot already is the preview
 }
+
+/** True when the scene draws its own preview (the pad's dot is then hidden). */
+export const hasScenePreview = (name: string) => /yeux|eye|constell|vague|wave|auror|artifice|firework|kal[eé]ido|fil|string/i.test(name);

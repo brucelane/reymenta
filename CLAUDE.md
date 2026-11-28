@@ -391,3 +391,10 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   frees up; the least busy lane is reused); iAud5 = every tap (room activity). Projector: `assets/glsl/audiencetest/audience-avatar-rise.glsl`
   (the emoji shader's rise, avatar-atlas.png) in every fbo that had audience-emojis (ableton fbo2, audiencetest fbo2, the Reymenta
   folders' fbo8, sky fbo7). Tests 101/101; WebGL2 compile ok; seen in headless Edge. Not seen in Cinder yet.
+- 2026-11-28 (6.11.28.13): **8 visual scenes**: jam.json `visuals.sceneUniform` (59 = iPar5, Cinder range 0..2.5, value = scene/10)
+  and `scene` per entry: several scenes share an fbo (an ubershader). `visualVote.ts` levels per fbo; between two scenes of the same
+  fbo it fades out, sets the scene while dark, fades in; `step()` returns {index, value}. ableton fbo 7 =
+  `assets/glsl/audiencetest/audience-scenes.glsl`: 0 Constellation, 1 Vagues, 2 Aurore, 3 Feu d'artifice, 4 Kaléidoscope, 5 Fils (each
+  following the first 8 phones' points, the room's tilt/shake/taps and iFreq0; wanderers with no phone). Phone: an SVG preview per
+  scene (`hasScenePreview`). Tests 4/4 (vote), shaders compile in WebGL2 and render in headless Edge (SwiftShader). Not seen in Cinder.
+- 2026-11-28 (6.11.28.14): header without "Vous êtes" (the name alone, the words as its tooltip).
