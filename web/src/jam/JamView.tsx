@@ -23,6 +23,8 @@ const TEXTS = {
     kinds: { notes: 'instrument', drums: 'batterie', fx: 'effet' } as Record<string, string>,
     clips: 'Lancer', knobs: 'Réglages', noLink: 'sans Link : tempo du jam', link: 'Link', leave: 'Quitter le jam',
     hint: 'Les notes partent sur le temps : jouez, tout reste en place.',
+    visuals: 'Visuels', visPad: "Piloter l'image", visPadSub: "votre doigt et l'inclinaison du téléphone bougent votre œil et les formes à l'écran",
+    visEmo: 'Emojis', visEmoSub: "envoyez vos réactions sur l'écran",
   },
   en: {
     pick: 'Pick your track', change: 'Change track', closed: "The jam isn't open yet: it starts when the organiser starts it.",
@@ -30,6 +32,8 @@ const TEXTS = {
     kinds: { notes: 'instrument', drums: 'drums', fx: 'effect' } as Record<string, string>,
     clips: 'Launch', knobs: 'Controls', noLink: 'no Link: the jam’s tempo', link: 'Link', leave: 'Leave the jam',
     hint: 'Notes land on the beat: play, everything stays in time.',
+    visuals: 'Visuals', visPad: 'Steer the picture', visPadSub: "your finger and the phone's tilt move your eye and the shapes on the screen",
+    visEmo: 'Emojis', visEmoSub: 'send your reactions to the screen',
   },
 };
 
@@ -41,8 +45,10 @@ function degreeColor(degree: number, count: number, trackColor: string): string 
   return `hsl(${Math.round((degree / count) * 300 + 30)} 65% 52%)`;
 }
 
-export default function JamView({ lang, state, beat, send, onLeave }: {
+export default function JamView({ lang, state, beat, send, onLeave, onVisual }: {
   lang: Lang; state?: JamStateMsg; beat?: { msg: JamBeatMsg; at: number }; send: Send; onLeave: () => void;
+  /** an audio-visual jam (2026-11-28): the visual roles after the tracks, shown by App (the touch pad, the emojis) */
+  onVisual?: (kind: 'pad' | 'emojis') => void;
 }) {
   const t = TEXTS[lang];
   const names = lang === 'fr' ? NAMES_FR : NAMES;
@@ -71,6 +77,21 @@ export default function JamView({ lang, state, beat, send, onLeave }: {
               </button>
             ))}
           </div>
+          {onVisual && (
+            <>
+              <h2>{t.visuals}</h2>
+              <div className="jam-tracks">
+                <button className="jam-visual" onClick={() => onVisual('pad')}>
+                  <b>👆 {t.visPad}</b>
+                  <span className="jam-dim">{t.visPadSub}</span>
+                </button>
+                <button className="jam-visual" onClick={() => onVisual('emojis')}>
+                  <b>😍 {t.visEmo}</b>
+                  <span className="jam-dim">{t.visEmoSub}</span>
+                </button>
+              </div>
+            </>
+          )}
           <button className="jam-leave" onClick={onLeave}>{t.leave}</button>
         </>
       ) : (

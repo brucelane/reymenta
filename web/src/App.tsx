@@ -42,13 +42,15 @@ export function App() {
   const [tunerOpen, setTunerOpen] = useState(false);
   // the Jam: chosen on the start screen (the phone joins the room, then opens the Jam screen)
   const [jamMode, setJamMode] = useState(false);
+  // a visual role in the Jam instead of a track (2026-11-28): the Show's touch pad, or the emojis, big
+  const [jamVisual, setJamVisual] = useState<'' | 'pad' | 'emojis'>('');
   const jamModeRef = useRef(false);
   // the Jam track this phone plays (2026-11-28): the server forgets it when the phone reconnects (screen asleep, a
   // Wi-Fi blip), and the phone fell back to the track list; it's picked again after the welcome
   const jamTrackRef = useRef(-1);
   const [jamState, setJamState] = useState<JamStateMsg | undefined>();
   const [jamBeat, setJamBeat] = useState<{ msg: JamBeatMsg; at: number } | undefined>();
-  const leaveJam = () => { jamModeRef.current = false; jamTrackRef.current = -1; setJamMode(false); conn.current?.send({ t: 'jam', on: false }); conn.current?.send({ t: 'vis', on: false }); };
+  const leaveJam = () => { jamModeRef.current = false; jamTrackRef.current = -1; setJamVisual(''); setJamMode(false); conn.current?.send({ t: 'jam', on: false }); conn.current?.send({ t: 'vis', on: false }); };
   const tabOpenRef = useRef(false);
   const [tab, setTab] = useState<TabMsg | undefined>();
   const [clock, setClock] = useState<ClockAt | undefined>();
@@ -253,7 +255,7 @@ export function App() {
       {playBadge}{langSwitch}
       <header>
         <button className="tab-toggle home-btn" onClick={goHome}>{t.home}</button>
-        {me ?<>{me.avatar !== undefined && me.avatar >= 0 && <img className="avatar" src={`${import.meta.env.BASE_URL}avatars/${avatarFile(me.avatar)}`} alt="" />}<span className="youare">{t.youAre}</span> <b className="name">{me.name[lang]}</b><span className="place">{t.place(me.slot, me.count)}</span></> : <span>{waiting ? t.waiting : t.joining}</span>}
+        {me ?<>{me.avatar !== undefined && me.avatar >= 0 && <img className="avatar" src={`${import.meta.env.BASE_URL}avatars/${avatarFile(me.avatar)}`} alt="" />}<span className="who"><span className="youare">{t.youAre}</span> <b className="name">{me.name[lang]}</b></span><span className="place">{t.place(me.slot, me.count)}</span></> : <span>{waiting ? t.waiting : t.joining}</span>}
         {status !== 'open' && me && <span className="warn">{t.reconnecting}</span>}
         {me && <button className={`tab-toggle${tabOpen ? ' on' : ''}`} onClick={toggleTab}>{t.tab}</button>}
         {me && <button className={`tab-toggle${tunerOpen ? ' on' : ''}`} onClick={() => setTunerOpen((o) => !o)}>{t.tuner}</button>}
@@ -277,17 +279,28 @@ export function App() {
       {!sensors && <p className="warn">{t.sensorsOff}</p>}
       {debugSensors && <p className="small">sensor {m.src ?? '?'} · tilt {m.tx.toFixed(2)} {m.ty.toFixed(2)} · shake {m.sh.toFixed(2)}</p>}
       {jamMode && me && <Suspense fallback={null}><VisBackground shader={visShader} clock={clock} hue={hue} /></Suspense>}
-      {jamMode && me && (
+      {jamMode && me && !jamVisual && (
         <Suspense fallback={<p className="small">…</p>}>
           <JamView lang={lang} state={jamState} beat={jamBeat} send={(msg) => {
             const m = msg as PhoneMessage;
             if (m.t === 'jt') jamTrackRef.current = m.k; // the phone's own choice, "change track" (-1) included
             conn.current?.send(m);
-          }} onLeave={leaveJam} />
+          }} onLeave={leaveJam} onVisual={(kind) => {
+            // a visual role: no track (its notes and knobs released by the server)
+            if (jamTrackRef.current >= 0) { jamTrackRef.current = -1; conn.current?.send({ t: 'jt', k: -1 }); }
+            setJamVisual(kind);
+          }} />
         </Suspense>
       )}
+      {jamMode && me && jamVisual && (
+        <div className="jam-visual-bar">
+          <b>{jamVisual === 'pad' ? t.visPad : t.visEmo}</b>
+          <button onClick={() => setJamVisual('')}>{t.visChange}</button>
+        </div>
+      )}
+      {jamMode && jamVisual === 'emojis' && !emojis && <p className="warn">{t.visEmoOff}</p>}
       {tabOpen && <TabView tab={tab} clock={clock} texts={t} />}
-      {!jamMode && <div
+      {(!jamMode || jamVisual === 'pad') && <div
         className={`pad${tabOpen ? ' small-pad' : ''}`}
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onPointer(e, true); }}
         onPointerMove={(e) => { if (touch.current.to) onPointer(e, true); }}
@@ -304,7 +317,7 @@ export function App() {
         />
         <p className="hint">{t.hint}</p>
       </div>}
-      {emojis && <nav className="emojis">
+      {emojis && <nav className={`emojis${jamMode && jamVisual === 'emojis' ? ' big' : ''}`}>
         {EMOJIS.map((e, i) => (
           <button key={e} onClick={() => { conn.current?.send({ t: 'emo', e: i }); navigator.vibrate?.(15); }}>{e}</button>
         ))}

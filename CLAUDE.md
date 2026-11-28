@@ -365,3 +365,9 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
 - 2026-11-28 (6.11.28.6): the Jam phone fell back to the track list after a reconnect (screen asleep: no wake lock
   on the http LAN page; a Wi-Fi blip): the server forgets the track on leave. `App.tsx` keeps the chosen track (`jamTrackRef`) and
   sends `jt` again after the welcome. Type-checks; not tried on the phone.
+- 2026-11-28 (6.11.28.7): Jam phones unresponsive a few seconds after picking a track: the ableton folder's new fbo 5
+  (`glsl/audiencetest/audience_eyes.glsl`) became their background shader. `phoneShader()` now keeps only the folder's own
+  shaders (no `/` in shadername): ableton gets the ambient one again. Tests 3/3.
+- 2026-11-28 (6.11.28.8): an audio-visual jam: the Jam's track list ends with a **Visuels** section (👆 Piloter l'image =
+  the Show's touch pad, 😍 Emojis = big emoji buttons; `JamView` `onVisual`, `App` `jamVisual`, a "Changer" bar; picking one
+  sends `jt -1`). Header: "Vous êtes" + the name in one `.who` span (nowrap). Checked in headless Edge at 390 px.

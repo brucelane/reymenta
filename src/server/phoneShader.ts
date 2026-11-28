@@ -60,6 +60,9 @@ export function phoneShader(assetsGlsl: string, folder: string): { code: string;
     if (json.texture?.texturename && type !== 'audio') continue; // an image, a video, a sequence, the camera...
     const name = json.shader?.shadername ?? '';
     if (!/\.(glsl|fs|frag)$/i.test(name)) continue;
+    // only the folder's own shaders (2026-11-28): one borrowed from another folder ("glsl/audiencetest/..." in ableton's
+    // fbo 5-7) is a projector overlay; the audience eyes made the Jam phones unresponsive after a few seconds
+    if (name.includes('/')) continue;
     // "name.glsl" in the folder, or "glsl/<other>/name.glsl" from the assets root
     const path = normalize(name.includes('/') ? join(assetsGlsl, '..', name) : join(dir, name));
     if (!path.startsWith(normalize(join(assetsGlsl, '..'))) || !existsSync(path)) continue;

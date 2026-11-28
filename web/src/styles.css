@@ -112,3 +112,10 @@ button:active { background: #22222b; }
 .showcase:fullscreen { width: 100vw; height: 100vh; justify-content: center; background: #000; padding: 16px; }
 .showcase:fullscreen .showcase-frame { width: min(100%, calc((100vh - 60px) * 16 / 9)); border-radius: 0; }
 .showcase:fullscreen .showcase-caption { font-size: 22px; padding: 30px 16px 14px; }
+
+/* 2026-11-28: "Vous êtes" and the name kept on one line; the Jam's visual roles */
+.who { white-space: nowrap; }
+.jam-visual-bar { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.jam-visual-bar b { flex: 1; font-size: 17px; }
+.emojis.big { grid-template-columns: repeat(4, 1fr); gap: 8px; flex: 1; align-content: center; }
+.emojis.big button { font-size: 40px; padding: 18px 0; }
