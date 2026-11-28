@@ -119,3 +119,18 @@ button:active { background: #22222b; }
 .jam-visual-bar b { flex: 1; font-size: 17px; }
 .emojis.big { grid-template-columns: repeat(4, 1fr); gap: 8px; flex: 1; align-content: center; }
 .emojis.big button { font-size: 40px; padding: 18px 0; }
+/* the Jam's visual scenes: vote buttons, the chosen scene's preview over the pad */
+.vis-pick { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+.vis-scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
+.vis-scenes button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border-width: 2px; text-align: left; }
+.vis-scenes button.vis-cur { border-color: var(--me); }
+.vis-scenes button.vis-mine { background: color-mix(in srgb, var(--me) 22%, transparent); }
+.scene-preview { position: absolute; inset: 12% 8%; width: 84%; height: 76%; pointer-events: none; opacity: 0.9; }
+.vis-scenes b { font-size: 15px; }
+/* the avatar button that replaced the emoji row (2026-11-28) */
+.emojis.avatar-send { grid-template-columns: 1fr; }
+.avatar-send button { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 16px; padding: 8px 12px; }
+.avatar-send img { width: 44px; height: 44px; border-radius: 50%; }
+.avatar-send.big { flex: 1; align-content: center; }
+.avatar-send.big button { flex-direction: column; font-size: 18px; padding: 24px 12px; }
+.avatar-send.big img { width: 55vmin; height: 55vmin; }

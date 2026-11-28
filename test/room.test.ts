@@ -4,7 +4,7 @@ import { gridSize, layout } from '../src/room/layout';
 import { AVATAR_COUNT, avatarFile, avatarFor } from '../src/room/avatars';
 import { nameFor } from '../src/room/names';
 import { parsePhoneMessage } from '../src/room/protocol';
-import { AUD, EMOJI_FADE_MS, EMOJI_SLOTS, Room, TIMEOUT_MS } from '../src/room/room';
+import { AUD, EMOJI_FADE_MS, EMOJI_SLOTS, Room, TIMEOUT_MS, laneValue } from '../src/room/room';
 
 test('grid sizes follow 1 / row of 3 / 3x3 / 4x4', () => {
   assert.deepEqual(gridSize(1), { cols: 1, rows: 1 });
@@ -78,22 +78,25 @@ test('each of the first phones gets its own look in iAud16..31 (finger while tou
   assert.equal(v[AUD.look + 4], 0.5, 'nobody in slot 3: straight ahead');
 });
 
-test('room: each emoji on its own in iAud9..15, fading', () => {
+test('room: each tap rises as the sender\'s avatar, one lane per avatar in iAud9..15, fading', () => {
   const room = new Room();
-  room.receive('phone-aaaaaaaa', { t: 'hello', id: 'phone-aaaaaaaa', lang: 'fr' }, 0);
+  const out = room.receive('phone-aaaaaaaa', { t: 'hello', id: 'phone-aaaaaaaa', lang: 'fr' }, 0);
   room.receive('phone-bbbbbbbb', { t: 'hello', id: 'phone-bbbbbbbb', lang: 'fr' }, 0);
-  room.receive('phone-aaaaaaaa', { t: 'emo', e: 1 }, 2000); // 😍 (a phone's first emoji comes 1.5 s after joining at the earliest)
-  room.receive('phone-bbbbbbbb', { t: 'emo', e: 1 }, 2000); // 😍
-  room.receive('phone-bbbbbbbb', { t: 'emo', e: 7 }, 4000); // 🎛️ (b's second emoji, 2 s later: allowed)
-  let v = room.aggregates(2000);
-  assert.ok(Math.abs(v[AUD.each] - 2 / EMOJI_SLOTS) < 1e-9, 'two 😍 = two slots');
-  assert.equal(v[AUD.each + 6], 0);
-  v = room.aggregates(4000);
-  assert.ok(Math.abs(v[AUD.each + 6] - 1 / EMOJI_SLOTS) < 1e-9, 'one 🎛️ = one slot');
-  // they fade: after about 7 s of no taps less than a third of a slot is left
-  v = room.aggregates(2000 + 3 * EMOJI_FADE_MS);
-  assert.ok(v[AUD.each] * EMOJI_SLOTS < 2 * 0.06);
-  assert.equal(v[AUD.fire], 0); // 🔥 untouched
+  const avA = (out.find((o) => o.msg.t === 'welcome')!.msg as { avatar: number }).avatar;
+  room.receive('phone-aaaaaaaa', { t: 'emo', e: 0 }, 2000); // a phone's first tap comes 1.5 s after joining at the earliest
+  room.receive('phone-aaaaaaaa', { t: 'emo', e: 0 }, 4000); // a's second, 2 s later: allowed
+  room.receive('phone-bbbbbbbb', { t: 'emo', e: 0 }, 4000);
+  const v = room.aggregates(4000);
+  const decode = (x: number) => ({ avatar: Math.floor(x * 256 + 1e-6), count: ((x * 256) % 1) * EMOJI_SLOTS });
+  const a = decode(v[AUD.each]);
+  assert.equal(a.avatar, avA, 'lane 0 = the first tapper\'s avatar');
+  assert.ok(a.count > 1.4 && a.count < 2, 'two taps, the first one faded a little');
+  assert.ok(decode(v[AUD.each + 1]).count > 0.99, 'lane 1 = b, one tap');
+  assert.equal(v[AUD.each + 2], 0, 'free lane');
+  assert.ok(Math.abs(v[AUD.each] - laneValue(avA, a.count)) < 1e-9);
+  // they fade and the lanes free up
+  const later = room.aggregates(4000 + 20 * EMOJI_FADE_MS);
+  assert.equal(later[AUD.each], 0);
 });
 
 test('avatars: stable per phone, distinct in a room, shared only when they run out', () => {

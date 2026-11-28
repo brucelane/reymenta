@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { EMOJIS, type JamBeatMsg, type JamStateMsg, type PhoneMessage, type ServerMessage, type TabMsg, type ShaderMsg } from '../../src/room/protocol';
+import { EMOJIS, type JamBeatMsg, type JamStateMsg, type JamVisualsMsg, type PhoneMessage, type ServerMessage, type TabMsg, type ShaderMsg } from '../../src/room/protocol';
 import { avatarFile } from '../../src/room/avatars';
 import { TabView, type ClockAt } from './TabView';
 import { Showcase } from './Showcase';
 import { connect, fromShowLink, gateOpensAt, isNativeApp, phoneId, savedServer, saveServer, saveShowCode, showCode, type Connection, type Status } from './connection';
-import { discoverServer } from './discovery';
+import { discoverServer, probe } from './discovery';
+import { ScenePreview, VisualPick } from './jam/VisualPick';
 import { initialLang, saveLang, texts, type Lang } from './i18n';
 import { debugSensors, demoMotion, requestMotionPermission, startMotion, type Motion } from './sensors';
 
@@ -44,13 +45,18 @@ export function App() {
   const [jamMode, setJamMode] = useState(false);
   // a visual role in the Jam instead of a track (2026-11-28): the Show's touch pad, or the emojis, big
   const [jamVisual, setJamVisual] = useState<'' | 'pad' | 'emojis'>('');
+  // the projector scenes and the room's vote, this phone's vote (kept for a reconnect, like the track)
+  const [jamVis, setJamVis] = useState<JamVisualsMsg | undefined>();
+  const [myScene, setMyScene] = useState(-1);
+  const jamSceneRef = useRef(-1);
+  const voteScene = (s: number) => { jamSceneRef.current = s; setMyScene(s); conn.current?.send({ t: 'jv', s }); };
   const jamModeRef = useRef(false);
   // the Jam track this phone plays (2026-11-28): the server forgets it when the phone reconnects (screen asleep, a
   // Wi-Fi blip), and the phone fell back to the track list; it's picked again after the welcome
   const jamTrackRef = useRef(-1);
   const [jamState, setJamState] = useState<JamStateMsg | undefined>();
   const [jamBeat, setJamBeat] = useState<{ msg: JamBeatMsg; at: number } | undefined>();
-  const leaveJam = () => { jamModeRef.current = false; jamTrackRef.current = -1; setJamVisual(''); setJamMode(false); conn.current?.send({ t: 'jam', on: false }); conn.current?.send({ t: 'vis', on: false }); };
+  const leaveJam = () => { jamModeRef.current = false; jamTrackRef.current = -1; jamSceneRef.current = -1; setMyScene(-1); setJamVisual(''); setJamMode(false); conn.current?.send({ t: 'jam', on: false }); conn.current?.send({ t: 'vis', on: false }); };
   const tabOpenRef = useRef(false);
   const [tab, setTab] = useState<TabMsg | undefined>();
   const [clock, setClock] = useState<ClockAt | undefined>();
@@ -91,12 +97,21 @@ export function App() {
   const [server, setServer] = useState(savedServer);
   const [search, setSearch] = useState<'' | 'searching' | 'found' | 'notfound'>('');
   useEffect(() => {
-    if (!isNativeApp || savedServer()) return;
-    setSearch('searching');
-    discoverServer().then((found) => {
-      if (found && !savedServer()) { saveServer(found); setServer(found); setSearch('found'); }
+    if (!isNativeApp) return;
+    const saved = savedServer();
+    let cancelled = false;
+    (async () => {
+      // a saved address that no longer answers (2026-11-28: the PC's address changed, .54 -> .34, and the app stayed on
+      // "Connexion…" forever) is replaced by the server found on the Wi-Fi; one that answers is kept
+      if (saved && (await probe(saved, 1500))) return;
+      if (cancelled) return;
+      setSearch('searching');
+      const found = await discoverServer();
+      if (cancelled) return;
+      if (found && savedServer() === saved && found !== saved) { saveServer(found); setServer(found); setSearch('found'); conn.current?.retryNow(); }
       else setSearch(found ? 'found' : 'notfound');
-    });
+    })();
+    return () => { cancelled = true; };
   }, []);
 
   // back to the start screen (Show | Jam | Workshop) from the Show or the Jam: leaves the room, stops the sensors
@@ -134,6 +149,7 @@ export function App() {
             conn.current?.send({ t: 'jam', on: true });
             conn.current?.send({ t: 'vis', on: true });
             if (jamTrackRef.current >= 0) conn.current?.send({ t: 'jt', k: jamTrackRef.current });
+            if (jamSceneRef.current >= 0) conn.current?.send({ t: 'jv', s: jamSceneRef.current });
           }
         } else if (msg.t === 'place') {
           setMe((m) => (m ? { ...m, slot: msg.slot, x: msg.x, y: msg.y, count: msg.count } : m));
@@ -152,6 +168,8 @@ export function App() {
           // only a track that's set is remembered: the -1 a reconnect brings first mustn't erase it (the phone's own
           // "change track" clears it below, in leaveJam and through its send)
           if (typeof msg.mine === 'number' && msg.mine >= 0) jamTrackRef.current = msg.mine;
+        } else if (msg.t === 'jvs') {
+          setJamVis(msg);
         } else if (msg.t === 'jbeat') {
           setJamBeat({ msg, at: performance.now() });
         }
@@ -276,7 +294,9 @@ export function App() {
           <button type="submit">{t.codeOk}</button>
         </form>
       )}
-      {!sensors && <p className="warn">{t.sensorsOff}</p>}
+      {/* 2026-11-28: browsers give motion sensors to secure pages only (https, localhost): on the LAN's http page they're
+          off whatever the phone does, so say why; shown only where motion matters (the Show, the Jam's touch pad) */}
+      {!sensors && (!jamMode || jamVisual === 'pad') && <p className="warn">{window.isSecureContext ? t.sensorsOff : t.sensorsHttp}</p>}
       {debugSensors && <p className="small">sensor {m.src ?? '?'} · tilt {m.tx.toFixed(2)} {m.ty.toFixed(2)} · shake {m.sh.toFixed(2)}</p>}
       {jamMode && me && <Suspense fallback={null}><VisBackground shader={visShader} clock={clock} hue={hue} /></Suspense>}
       {jamMode && me && !jamVisual && (
@@ -295,9 +315,10 @@ export function App() {
       {jamMode && me && jamVisual && (
         <div className="jam-visual-bar">
           <b>{jamVisual === 'pad' ? t.visPad : t.visEmo}</b>
-          <button onClick={() => setJamVisual('')}>{t.visChange}</button>
+          <button onClick={() => { if (jamSceneRef.current >= 0) voteScene(-1); setJamVisual(''); }}>{t.visChange}</button>
         </div>
       )}
+      {jamMode && me && jamVisual === 'pad' && <VisualPick lang={lang} vis={jamVis} mine={myScene} onPick={voteScene} />}
       {jamMode && jamVisual === 'emojis' && !emojis && <p className="warn">{t.visEmoOff}</p>}
       {tabOpen && <TabView tab={tab} clock={clock} texts={t} />}
       {(!jamMode || jamVisual === 'pad') && <div
@@ -308,19 +329,29 @@ export function App() {
         onPointerCancel={(e) => onPointer(e, false)}
       >
         {me && <MiniRoom me={me} />}
-        <div
+        {jamMode && jamVisual === 'pad' && jamVis && myScene >= 0 && (
+          <ScenePreview name={jamVis.scenes[myScene] ?? ''} hue={hue}
+            x={touch.current.to ? touch.current.px : 0.5 + m.tx * 0.4} y={touch.current.to ? touch.current.py : 0.5 + m.ty * 0.4} />
+        )}
+        {/* the pad's own circle, unless the chosen Jam scene draws its preview (eyes, constellation) */}
+        {!(jamMode && jamVisual === 'pad' && jamVis && myScene >= 0 && /yeux|eye|constell/i.test(jamVis.scenes[myScene] ?? '')) && <div
           className="dot"
           style={{
             left: `${50 + m.tx * 40}%`, top: `${50 + m.ty * 40}%`,
             transform: `translate(-50%, -50%) scale(${1 + m.sh * 1.5 + (touch.current.to ? 0.4 : 0)})`,
           }}
-        />
+        />}
         <p className="hint">{t.hint}</p>
       </div>}
-      {emojis && <nav className={`emojis${jamMode && jamVisual === 'emojis' ? ' big' : ''}`}>
-        {EMOJIS.map((e, i) => (
-          <button key={e} onClick={() => { conn.current?.send({ t: 'emo', e: i }); navigator.vibrate?.(15); }}>{e}</button>
-        ))}
+      {/* 2026-11-28: the 8 emoji buttons became one: this phone's avatar, which rises on the projector
+          (audience-avatar-rise.glsl); the server's rate limit and the track's "audienceEmojis" gate still apply */}
+      {emojis && me && <nav className={`emojis avatar-send${jamMode && jamVisual === 'emojis' ? ' big' : ''}`}>
+        <button onClick={() => { conn.current?.send({ t: 'emo', e: 0 }); navigator.vibrate?.(15); }}>
+          {me.avatar !== undefined && me.avatar >= 0
+            ? <img src={`${import.meta.env.BASE_URL}avatars/${avatarFile(me.avatar)}`} alt="" />
+            : <span aria-hidden="true">🔥</span>}
+          <span>{t.sendAvatar}</span>
+        </button>
       </nav>}
     </main>
   );

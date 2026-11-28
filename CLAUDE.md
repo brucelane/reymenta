@@ -371,3 +371,23 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
 - 2026-11-28 (6.11.28.8): an audio-visual jam: the Jam's track list ends with a **Visuels** section (👆 Piloter l'image =
   the Show's touch pad, 😍 Emojis = big emoji buttons; `JamView` `onVisual`, `App` `jamVisual`, a "Changer" bar; picking one
   sends `jt -1`). Header: "Vous êtes" + the name in one `.who` span (nowrap). Checked in headless Edge at 390 px.
+- 2026-11-28 (6.11.28.9): "Capteurs de mouvement non disponibles" stayed on the LAN http page whatever the phone did (motion
+  sensors are secure-context only): on http it now says why (`sensorsHttp`), and the warning only shows on the Show and the
+  Jam's touch pad, not over the instruments.
+- 2026-11-28 (6.11.28.10): the app stayed on "Connexion…": a saved server address that no longer answers (the Acer moved
+  from .54 to .34) was kept forever, discovery only ran with none saved. Now a saved address is probed at start (1.5 s) and
+  replaced by the server found on the Wi-Fi; `connect()` decides cloud vs LAN again on each attempt (a server found after a
+  first tap switches it). Type-checks; not tried on the phone yet.
+- 2026-11-28 (6.11.28.11): **the Jam's visuals vote.** jam.json `visuals` = {folder, scenes [{name, weight}]} (ableton: Yeux 5,
+  Cercles 6, Constellation 7). Phones on "Piloter l'image" vote (`{t:"jv",s}`, -1 none; kept for a reconnect); `src/jam/visualVote.ts`:
+  the most chosen scene wins (a tie keeps the one on screen), its fbo weight fades in over ~1 s and the others go to 0 at once
+  (iWeight = 31 + weight, 10 steps a second), only while Cinder plays that folder and someone votes; with no voter left the
+  weights are left alone (the operator's faders). State to the Jam phones `{t:"jvs",scenes,votes,cur}`. Phone: `VisualPick` (scene
+  buttons with votes, "à l'écran") + `ScenePreview` (an eye or a star map in SVG, following the finger/tilt; the circles keep the
+  pad's dot). Tests `test/visualvote.test.ts` 3/3; checked in headless Edge at 390 px. Not seen in Cinder yet.
+- 2026-11-28 (6.11.28.12): **avatars instead of emojis.** The phone's 8 emoji buttons became one "Envoyer mon avatar à l'écran"
+  (its own drawing; `emo` e 0, same rate limit and `audienceEmojis` gate); the Jam's "Emojis" card is "Mon avatar". `room.ts`: iAud9..15
+  = 7 avatar lanes, `laneValue(avatar, count) = (avatar + count/12)/256` (a lane keeps its avatar while copies still rise, then
+  frees up; the least busy lane is reused); iAud5 = every tap (room activity). Projector: `assets/glsl/audiencetest/audience-avatar-rise.glsl`
+  (the emoji shader's rise, avatar-atlas.png) in every fbo that had audience-emojis (ableton fbo2, audiencetest fbo2, the Reymenta
+  folders' fbo8, sky fbo7). Tests 101/101; WebGL2 compile ok; seen in headless Edge. Not seen in Cinder yet.

@@ -23,6 +23,7 @@ import { connectCinder } from './cinder';
 import { connectCloud } from './cloud';
 import { validateJam, rootOf } from '../jam/config';
 import { Jam } from '../jam/jam';
+import { VisualVote, parseVisuals } from '../jam/visualVote';
 import { startLink, type LinkPoller } from './link';
 import { TabFollow } from './tabFollow';
 import { phoneShader } from './phoneShader';
@@ -232,6 +233,26 @@ const jam = jamConfig
   : undefined;
 const jamPhones = new Set<string>();
 let jamDirty = false;
+
+// The Jam's visuals (2026-11-28, src/jam/visualVote.ts): phones vote for a projector scene, the winner's fbo weight
+// fades in while Cinder plays jam.json's "visuals.folder"
+function loadVisuals(): VisualVote | undefined {
+  try {
+    const cfg = parseVisuals(JSON.parse(readFileSync(JAM_FILE, 'utf8')).visuals);
+    return cfg ? new VisualVote(cfg) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+let visuals = loadVisuals();
+function visualsMsg() {
+  return visuals ? { t: 'jvs' as const, scenes: visuals.cfg.scenes.map((s) => s.name), votes: visuals.counts(), cur: visuals.current } : undefined;
+}
+function sendVisuals(only?: string) {
+  const msg = visualsMsg();
+  if (!msg) return;
+  for (const id of jamPhones) if (!only || id === only) sendTo(id, msg);
+}
 function sendJamState(only?: string) {
   if (!jam) return;
   for (const id of jamPhones) if (!only || id === only) sendTo(id, jam.state(id));
@@ -243,7 +264,14 @@ function onJam(id: string, msg: ReturnType<typeof parsePhoneMessage>) {
   }
   switch (msg.t) {
     case 'jam':
-      if (msg.on) { jam.join(id); jamPhones.add(id); sendJamState(id); sendTo(id, jam.beat()); } else { jam.leave(id); jamPhones.delete(id); jamDirty = true; }
+      if (msg.on) { jam.join(id); jamPhones.add(id); sendJamState(id); sendTo(id, jam.beat()); sendVisuals(id); }
+      else { jam.leave(id); jamPhones.delete(id); jamDirty = true; if (visuals?.leave(id)) log(`jam visuals: ${visuals.cfg.scenes[visuals.current]?.name}`); sendVisuals(); }
+      break;
+    case 'jv':
+      if (visuals) {
+        if (visuals.vote(id, msg.s)) log(`jam visuals: ${visuals.cfg.scenes[visuals.current].name} (${visuals.counts().join('/')})`);
+        sendVisuals();
+      }
       break;
     case 'jt':
       if (jam.pick(id, msg.k)) jamDirty = true;
@@ -255,7 +283,16 @@ function onJam(id: string, msg: ReturnType<typeof parsePhoneMessage>) {
     default: break;
   }
 }
-const jamLeave = (id: string) => { if (jamPhones.delete(id)) { jam?.leave(id); jamDirty = true; } };
+const jamLeave = (id: string) => {
+  if (jamPhones.delete(id)) { jam?.leave(id); jamDirty = true; if (visuals?.leave(id) !== undefined) sendVisuals(); }
+};
+// the visuals' fade, 10 times a second: weight index = iWeight0 (31) + the scene's fbo
+const IWEIGHT0 = 31;
+setInterval(() => {
+  if (!visuals) return;
+  const moved = visuals.step(cinderFolderName === visuals.cfg.folder);
+  if (moved.length && cinder.connected) cinder.sendUniforms(moved.map((m) => ({ name: IWEIGHT0 + m.weight, value: m.value })));
+}, 100);
 
 function onRelayed(raw: string) {
   if (tabFollow.receive(raw)) sendTab();
@@ -317,6 +354,7 @@ const http = createServer((req, res) => {
       if (!cfg) return answer(400, { error: jamError });
       if (!jam) return answer(409, { error: 'the server started without a jam file: restart it' });
       jam.reload(cfg);
+      visuals = loadVisuals(); sendVisuals();
     } else if (jamCmd[2] !== undefined) ok = jam!.setClip(Number(jamCmd[2]), Number(jamCmd[3]), jamCmd[4] === 'on');
     else ok = jam!.setScale(rootOf(jamCmd[5]) ?? -1, jamCmd[6]);
     if (!ok) return answer(400, { error: 'no such clip, or an unknown scale' });

@@ -23,7 +23,12 @@ export type PhoneMessage =
   | { t: 'jt'; k: number }
   | { t: 'jn'; p: number; on: 0 | 1; v?: number }
   | { t: 'jk'; k: number; v: number }
-  | { t: 'jc'; c: number };
+  | { t: 'jc'; c: number }
+  /** the Jam's visuals (2026-11-28): this phone's vote for a projector scene (index in jam.json "visuals"), -1 none */
+  | { t: 'jv'; s: number };
+
+/** The visual scenes and the room's vote (server -> the Jam phones, when it changes; src/jam/visualVote.ts). */
+export interface JamVisualsMsg { t: 'jvs'; scenes: string[]; votes: number[]; cur: number }
 
 /** The playing bass tab, compact (server -> a phone with the tab view open, once per track). */
 export interface TabMsg {
@@ -67,7 +72,8 @@ export type ServerMessage =
   | TabClockMsg
   | ShaderMsg
   | JamStateMsg
-  | JamBeatMsg;
+  | JamBeatMsg
+  | JamVisualsMsg;
 
 /** The fixed emoji list: the phone sends an index, never text. */
 export const EMOJIS = ['🔥', '😍', '🤯', '👏', '🚀', '🌀', '💜', '🎛️'] as const;
@@ -125,6 +131,8 @@ export function parsePhoneMessage(raw: string): PhoneMessage | undefined {
     }
     case 'jc':
       return typeof o.c === 'number' && Number.isInteger(o.c) && o.c >= 0 && o.c < 16 ? { t: 'jc', c: o.c } : undefined;
+    case 'jv':
+      return typeof o.s === 'number' && Number.isInteger(o.s) && o.s >= -1 && o.s < 16 ? { t: 'jv', s: o.s } : undefined;
     default:
       return undefined;
   }

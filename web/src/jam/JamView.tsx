@@ -24,7 +24,7 @@ const TEXTS = {
     clips: 'Lancer', knobs: 'Réglages', noLink: 'sans Link : tempo du jam', link: 'Link', leave: 'Quitter le jam',
     hint: 'Les notes partent sur le temps : jouez, tout reste en place.',
     visuals: 'Visuels', visPad: "Piloter l'image", visPadSub: "votre doigt et l'inclinaison du téléphone bougent votre œil et les formes à l'écran",
-    visEmo: 'Emojis', visEmoSub: "envoyez vos réactions sur l'écran",
+    visEmo: 'Mon avatar', visEmoSub: "votre dessin monte sur l'écran à chaque appui",
   },
   en: {
     pick: 'Pick your track', change: 'Change track', closed: "The jam isn't open yet: it starts when the organiser starts it.",
@@ -33,7 +33,7 @@ const TEXTS = {
     clips: 'Launch', knobs: 'Controls', noLink: 'no Link: the jam’s tempo', link: 'Link', leave: 'Leave the jam',
     hint: 'Notes land on the beat: play, everything stays in time.',
     visuals: 'Visuals', visPad: 'Steer the picture', visPadSub: "your finger and the phone's tilt move your eye and the shapes on the screen",
-    visEmo: 'Emojis', visEmoSub: 'send your reactions to the screen',
+    visEmo: 'My avatar', visEmoSub: 'your drawing rises on the screen at each tap',
   },
 };
 
@@ -86,7 +86,7 @@ export default function JamView({ lang, state, beat, send, onLeave, onVisual }: 
                   <span className="jam-dim">{t.visPadSub}</span>
                 </button>
                 <button className="jam-visual" onClick={() => onVisual('emojis')}>
-                  <b>😍 {t.visEmo}</b>
+                  <b>🙂 {t.visEmo}</b>
                   <span className="jam-dim">{t.visEmoSub}</span>
                 </button>
               </div>

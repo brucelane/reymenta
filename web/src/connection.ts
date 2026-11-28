@@ -121,7 +121,9 @@ export function connect(
   let heartbeat: number | undefined;
   let lastSent = 0;
   let welcomed = false;
-  const cloud = useCloud();
+  // decided again on each attempt (2026-11-28): in the app a server found on the Wi-Fi after the first attempt (a tap
+  // before the search ended) must switch it from the cloud to the local server
+  let cloud = useCloud();
   const groupIn = `in-${roomName}`;
   const groupOut = `out-${roomName}`;
 
@@ -154,6 +156,7 @@ export function connect(
 
   const open = async () => {
     if (closed) return;
+    cloud = useCloud();
     onStatus('connecting');
     let url: string;
     try { url = await address(); } catch (e) {
