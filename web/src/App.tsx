@@ -43,9 +43,12 @@ export function App() {
   // the Jam: chosen on the start screen (the phone joins the room, then opens the Jam screen)
   const [jamMode, setJamMode] = useState(false);
   const jamModeRef = useRef(false);
+  // the Jam track this phone plays (2026-11-28): the server forgets it when the phone reconnects (screen asleep, a
+  // Wi-Fi blip), and the phone fell back to the track list; it's picked again after the welcome
+  const jamTrackRef = useRef(-1);
   const [jamState, setJamState] = useState<JamStateMsg | undefined>();
   const [jamBeat, setJamBeat] = useState<{ msg: JamBeatMsg; at: number } | undefined>();
-  const leaveJam = () => { jamModeRef.current = false; setJamMode(false); conn.current?.send({ t: 'jam', on: false }); conn.current?.send({ t: 'vis', on: false }); };
+  const leaveJam = () => { jamModeRef.current = false; jamTrackRef.current = -1; setJamMode(false); conn.current?.send({ t: 'jam', on: false }); conn.current?.send({ t: 'vis', on: false }); };
   const tabOpenRef = useRef(false);
   const [tab, setTab] = useState<TabMsg | undefined>();
   const [clock, setClock] = useState<ClockAt | undefined>();
@@ -125,7 +128,11 @@ export function App() {
           setMe((m) => ({ slot: msg.slot, x: msg.x, y: msg.y, count: m?.count ?? msg.slot + 1, name: msg.name, hue: msg.hue, avatar: msg.avatar }));
           // after a reconnect the server has forgotten the open tab view
           if (tabOpenRef.current) conn.current?.send({ t: 'tab', on: true });
-          if (jamModeRef.current) { conn.current?.send({ t: 'jam', on: true }); conn.current?.send({ t: 'vis', on: true }); }
+          if (jamModeRef.current) {
+            conn.current?.send({ t: 'jam', on: true });
+            conn.current?.send({ t: 'vis', on: true });
+            if (jamTrackRef.current >= 0) conn.current?.send({ t: 'jt', k: jamTrackRef.current });
+          }
         } else if (msg.t === 'place') {
           setMe((m) => (m ? { ...m, slot: msg.slot, x: msg.x, y: msg.y, count: msg.count } : m));
         } else if (msg.t === 'full') {
@@ -140,6 +147,9 @@ export function App() {
           setClock({ msg, at: performance.now() });
         } else if (msg.t === 'jam') {
           setJamState(msg);
+          // only a track that's set is remembered: the -1 a reconnect brings first mustn't erase it (the phone's own
+          // "change track" clears it below, in leaveJam and through its send)
+          if (typeof msg.mine === 'number' && msg.mine >= 0) jamTrackRef.current = msg.mine;
         } else if (msg.t === 'jbeat') {
           setJamBeat({ msg, at: performance.now() });
         }
@@ -269,7 +279,11 @@ export function App() {
       {jamMode && me && <Suspense fallback={null}><VisBackground shader={visShader} clock={clock} hue={hue} /></Suspense>}
       {jamMode && me && (
         <Suspense fallback={<p className="small">…</p>}>
-          <JamView lang={lang} state={jamState} beat={jamBeat} send={(msg) => conn.current?.send(msg as PhoneMessage)} onLeave={leaveJam} />
+          <JamView lang={lang} state={jamState} beat={jamBeat} send={(msg) => {
+            const m = msg as PhoneMessage;
+            if (m.t === 'jt') jamTrackRef.current = m.k; // the phone's own choice, "change track" (-1) included
+            conn.current?.send(m);
+          }} onLeave={leaveJam} />
         </Suspense>
       )}
       {tabOpen && <TabView tab={tab} clock={clock} texts={t} />}

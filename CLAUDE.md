@@ -362,3 +362,6 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   http://192.168.x.x:5192 isn't one, so `phoneId()` threw (USB/localhost and live.videodromm.com were fine).
   `newId()` in `web/src/connection.ts` falls back to `getRandomValues`. Checked in headless Edge through the Wi-Fi address:
   welcome, the Jam's tracks, Link 110 bpm. On that http page the motion sensors stay off (also secure-only): fine for the Jam.
+- 2026-11-28 (6.11.28.6): the Jam phone fell back to the track list after a reconnect (screen asleep: no wake lock
+  on the http LAN page; a Wi-Fi blip): the server forgets the track on leave. `App.tsx` keeps the chosen track (`jamTrackRef`) and
+  sends `jt` again after the welcome. Type-checks; not tried on the phone.
