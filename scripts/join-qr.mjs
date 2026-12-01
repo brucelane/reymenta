@@ -1,5 +1,5 @@
 // The local phone page's address as a QR code in the terminal (2026-11-28): Start-Dev.ps1's "qr" pane, for
-// rehearsals with phones on the same Wi-Fi (at a show the phones join through live.videodromm.com instead:
+// rehearsals with phones on the same Wi-Fi (at a show the phones join through live.brucelane.fr instead:
 // `pnpm show-qr`, projected by Cinder). Redraws when this PC's address changes (another Wi-Fi, a hotspot).
 //
 //   pnpm join-qr                 http://<this PC's LAN address>:5192/

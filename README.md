@@ -2,7 +2,7 @@
 
 The audience plays along from their phones: tilt, shake, touch and emoji move the visuals that Cinder renders on
 the screen, and the Jam plays Ableton Live. First used for the French Riviera Ableton User Group, 18 December 2026.
-Site: `live.videodromm.com` (to come). French / English.
+Site: `live.brucelane.fr` (to come). French / English.
 
 Design and plans: [`studies/reymenta-audience.md`](../studies/reymenta-audience.md) in the parent `repos` folder.
 
@@ -64,7 +64,7 @@ Phones that aren't on the show's network go through Azure Web PubSub (the existi
 its address: user id = its phone id, allowed to send to `in-<room>` and listen to `out-<room>` only, 3 hours. The
 audience server joins `in-<room>` and answers each phone through the REST API. LAN and cloud phones share one room.
 
-- Which way: the page served from the internet (live.videodromm.com) uses the cloud, a LAN address uses the local
+- Which way: the page served from the internet (live.brucelane.fr) uses the cloud, a LAN address uses the local
   server; the app uses the local server it found or was given, else the cloud. `?cloud` / `?lan` force it,
   `?room=<name>` picks the room (default `demo`), `?join=<base url>` points at another /api/join.
 - The server: `PUBSUB_CONNECTION_STRING` and `ROOM` in `reymenta/.env` (see `.env.example`). `GET /status` shows
@@ -79,10 +79,10 @@ audience server joins `in-<room>` and answers each phone through the REST API. L
    repository `brucelane/reymenta`, branch `main`, build preset **Custom**: app location `/`, API location `api`,
    output location `dist`. The portal commits a GitHub Actions workflow that builds and deploys on every push.
 2. The SWA > *Environment variables* (*Configuration*): `PUBSUB_CONNECTION_STRING` = the same connection string.
-3. The SWA > *Custom domains* > add `live.videodromm.com`: at IONOS (*Domaines & SSL* > `videodromm.com` > DNS),
+3. The SWA > *Custom domains* > add `live.brucelane.fr`: at IONOS (*Domaines & SSL* > `videodromm.com` > DNS),
    a CNAME `live` -> the SWA's address (`<name>.azurestaticapps.net`), then *Validate* in the portal. Azure gives
    the certificate itself.
-4. Check: `https://live.videodromm.com/api/join?id=test-12345678&room=demo` answers `{"url": "wss://..."}`.
+4. Check: `https://live.brucelane.fr/api/join?id=test-12345678&room=demo` answers `{"url": "wss://..."}`.
 
 ## Android app
 

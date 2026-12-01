@@ -1,5 +1,5 @@
 // Grooves from strudel-flow (studies/reymenta-workshop.md step 6): the user's fork of xyflow/strudel-flow
-// (repos/strudel-flow, deployed at app.videodromm.com by the videodromm-swa repo) builds grooves from nodes and shows
+// (repos/strudel-flow, deployed at flow.brucelane.fr by the videodromm-swa repo) builds grooves from nodes and shows
 // the Strudel code it generates (its pattern panel: `setcpm(<bpm>/<beats per cycle>)` then one `$: ...` per chain,
 // paused chains commented out). Its generator needs every node's definition (React registry), so it isn't brought
 // here: the user copies that code (or saves it as a file) and the Workshop turns it into one expression added to a
@@ -7,7 +7,7 @@
 // Pure functions, no DOM.
 import { MAX_PATCH_BYTES } from './patch';
 
-export const DEFAULT_FLOW_URL = 'https://app.videodromm.com/';
+export const DEFAULT_FLOW_URL = 'https://flow.brucelane.fr/';
 
 /** A strudel-flow address the user set: http(s) only; undefined when it isn't one. */
 export function validFlowUrl(raw: string): string | undefined {

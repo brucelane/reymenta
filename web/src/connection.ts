@@ -96,7 +96,7 @@ function joinBase(): string {
   try { saved = localStorage.getItem('reymenta:join') ?? ''; } catch { /* storage blocked */ }
   const forced = params.get('join') ?? saved;
   if (forced) return forced.replace(/\/$/, '');
-  return isNativeApp ? 'https://live.videodromm.com' : '';
+  return isNativeApp ? 'https://live.brucelane.fr' : '';
 }
 
 /** The cloud is used by a page served from the internet, by ?cloud, or in the app when no local server is set. */

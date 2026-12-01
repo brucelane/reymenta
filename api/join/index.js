@@ -25,7 +25,8 @@ const ID_RE = /^[A-Za-z0-9_-]{8,40}$/;
 const ROOM_RE = /^[a-z0-9-]{2,24}$/;
 const HUB = 'reymenta';
 const MAX_SECONDS = 3 * 3600;
-const ORIGINS = ['https://live.videodromm.com', 'https://zealous-island-06f2fc203.8.azurestaticapps.net',
+// live.videodromm.com: the old address, until the domain goes (2027, C:\repos\hosting.md)
+const ORIGINS = ['https://live.brucelane.fr', 'https://live.videodromm.com', 'https://zealous-island-06f2fc203.8.azurestaticapps.net',
   'http://localhost', 'https://localhost', 'capacitor://localhost'];
 
 const b64url = (s) => Buffer.from(s).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');

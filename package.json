@@ -1,8 +1,8 @@
 {
   "name": "reymenta",
-  "version": "6.12.1.1",
+  "version": "6.12.1.2",
   "private": true,
-  "description": "Reymenta: the audience plays along with the AV set from their phones (live.videodromm.com)",
+  "description": "Reymenta: the audience plays along with the AV set from their phones (live.brucelane.fr)",
   "license": "AGPL-3.0-or-later",
   "author": "Bruce Lane",
   "type": "module",

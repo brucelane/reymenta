@@ -1,4 +1,4 @@
-// The QR code projected at a show (studies/show-access.md): https://live.videodromm.com/?k=<code>, with the code
+// The QR code projected at a show (studies/show-access.md): https://live.brucelane.fr/?k=<code>, with the code
 // written under it for the phones that type it. Writes assets/images/reymenta-qr-show.png (git-ignored: the assets
 // repo is public), shown by Cinder's folder assets/glsl/reymentaqr. The same code goes in the Static Web App's
 // SHOW_CODE setting.
@@ -16,7 +16,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, '..', '..', 'assets', 'images', 'reymenta-qr-show.png');
 const code = (process.argv[2] ?? String(randomInt(0, 1e6)).padStart(6, '0')).trim();
 if (!/^[0-9]{4,12}$/.test(code)) { console.error('the code is 4 to 12 digits'); process.exit(1); }
-const url = `https://live.videodromm.com/?k=${code}`;
+const url = `https://live.brucelane.fr/?k=${code}`;
 
 // 5x7 digits, one string per row, '#' = on
 const FONT = {

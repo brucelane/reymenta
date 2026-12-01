@@ -1,6 +1,6 @@
 // GET /api/jamjoin on the audience server (2026-11-26): the online Jam's address, for `pnpm dev` and the LAN page.
 // It runs the Static Web App's own function (api/jamjoin/index.js), so the page talks to the same code here and on
-// live.videodromm.com; the Web PubSub connection string comes from .env (PUBSUB_CONNECTION_STRING).
+// live.brucelane.fr; the Web PubSub connection string comes from .env (PUBSUB_CONNECTION_STRING).
 import { createRequire } from 'node:module';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 

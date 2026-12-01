@@ -1,4 +1,4 @@
-// Grooves (studies/reymenta-workshop.md step 6): strudel-flow (the user's fork, app.videodromm.com by default, address
+// Grooves (studies/reymenta-workshop.md step 6): strudel-flow (the user's fork, flow.brucelane.fr by default, address
 // changeable) in an iframe when online, and its generated code brought back into a track's patch (grooves.ts).
 // Lazy-loaded by Workshop.tsx; Strudel loads only when the groove is played.
 import { useEffect, useMemo, useState } from 'react';

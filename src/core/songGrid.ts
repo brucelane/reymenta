@@ -213,6 +213,8 @@ export interface TabNote {
 export interface NoteOverride {
   string?: number;
   finger?: number;
+  /** played this many octaves away from the set's note (2026-12-01: the D3 of carrousel on the open low D) */
+  octave?: number;
 }
 
 const NOTE_NAMES = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
@@ -234,10 +236,11 @@ export function fretBass(
 ): TabNote[] {
   const open = TUNINGS[tuning];
   const low = open[0], high = open[3] + MAX_FRET;
-  const qn = notes.map((n) => {
+  const qn = notes.map((n, i) => {
     let k = n.key;
     while (k < low) k += 12;
     while (k > high) k -= 12;
+    k += 12 * (overrides[i]?.octave ?? 0);
     return { beat: q(n.beat) / STEPS_PER_BEAT, dur: Math.max(1, q(n.dur)) / STEPS_PER_BEAT, key: n.key, playedKey: k };
   });
   const cands = qn.map((n, i) => {
@@ -283,7 +286,7 @@ export function fretBass(
     const c = cands[i][pick[i]];
     return {
       ...n, string: c.s, fret: c.f, finger: 0,
-      fingerOverridden: false, stringOverridden: overrides[i]?.string !== undefined,
+      fingerOverridden: false, stringOverridden: overrides[i]?.string !== undefined || !!overrides[i]?.octave,
     };
   });
 

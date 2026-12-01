@@ -13,7 +13,7 @@ const BASE = {
   SHOW_ROOM: 'reymenta',
 };
 
-async function call(env: Record<string, string>, query: Record<string, string>, origin = 'https://live.videodromm.com') {
+async function call(env: Record<string, string>, query: Record<string, string>, origin = 'https://live.brucelane.fr') {
   const saved = { ...process.env };
   for (const k of ['PUBSUB_CONNECTION_STRING', 'SHOW_CODE', 'SHOW_ROOM', 'SHOW_OPEN_FROM', 'SHOW_OPEN_UNTIL', 'SHOW_FORCE', 'JOIN_ORIGINS', 'TURNSTILE_SECRET', 'TURNSTILE_SOFT']) delete process.env[k];
   Object.assign(process.env, env);
@@ -61,7 +61,7 @@ test('join: only the show room; forced closed wins; not configured without a cod
 test('join: CORS only for the page and the app', async () => {
   const open = { ...BASE, SHOW_FORCE: 'open' };
   const q = { id: 'phone-abc-123', k: 'lune42' };
-  assert.equal((await call(open, q)).headers['access-control-allow-origin'], 'https://live.videodromm.com');
+  assert.equal((await call(open, q)).headers['access-control-allow-origin'], 'https://live.brucelane.fr');
   assert.equal((await call(open, q, 'https://evil.example')).headers['access-control-allow-origin'], undefined);
   assert.equal((await call(open, q, 'capacitor://localhost')).headers['access-control-allow-origin'], 'capacitor://localhost');
 });

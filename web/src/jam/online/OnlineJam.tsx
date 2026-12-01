@@ -24,11 +24,11 @@ import './online.css';
 
 const JamView = lazy(() => import('../JamView'));
 
-const BASE = isNativeApp ? 'https://live.videodromm.com' : '';
+const BASE = isNativeApp ? 'https://live.brucelane.fr' : '';
 const API = `${BASE}/api/jamjoin`;
 const ROOM_KEY = 'reymenta:jamroom';
 /** strudel-flow's "Send to jam" is accepted from these origins only */
-const FLOW_ORIGINS = [new URL(DEFAULT_FLOW_URL).origin, 'http://localhost:5174'];
+const FLOW_ORIGINS = [new URL(DEFAULT_FLOW_URL).origin, 'https://app.videodromm.com', 'http://localhost:5174'];
 
 const TEXTS = {
   fr: {
@@ -117,7 +117,7 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
   const sentHydra = useRef('');
   const sentStrudel = useRef('');
 
-  const link = `https://live.videodromm.com/?jam=online&room=${room}`;
+  const link = `https://live.brucelane.fr/?jam=online&room=${room}`;
 
   const end = (p: Phase) => {
     const s = session.current;

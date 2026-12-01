@@ -24,7 +24,8 @@ const HUB = 'jamonline';
 const SESSION_SECONDS = 3600;
 const IP_TOKENS = 6;
 const IP_WINDOW_MS = 10 * 60 * 1000;
-const ORIGINS = ['https://live.videodromm.com', 'https://zealous-island-06f2fc203.8.azurestaticapps.net',
+// live.videodromm.com: the old address, until the domain goes (2027, C:\repos\hosting.md)
+const ORIGINS = ['https://live.brucelane.fr', 'https://live.videodromm.com', 'https://zealous-island-06f2fc203.8.azurestaticapps.net',
   'http://localhost', 'https://localhost', 'capacitor://localhost'];
 
 /** address -> times of its last tokens */
