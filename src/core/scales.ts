@@ -17,6 +17,8 @@ export const MODES: Record<string, { label: string; steps: number[] }> = {
   majorPenta: { label: "major pentatonic", steps: [0, 2, 4, 7, 9] },
   minorPenta: { label: "minor pentatonic", steps: [0, 3, 5, 7, 10] },
   blues: { label: "blues", steps: [0, 3, 5, 6, 7, 10] },
+  // the FRAUG jam on Hijaz Creep (2026-11-29): F# G A# B C# D E
+  hijaz: { label: "hijaz (phrygian dominant)", steps: [0, 1, 4, 5, 7, 8, 10] },
 };
 export type ModeName = keyof typeof MODES;
 export const isModeName = (m: unknown): m is ModeName => typeof m === "string" && Object.prototype.hasOwnProperty.call(MODES, m);

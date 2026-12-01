@@ -398,3 +398,8 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   following the first 8 phones' points, the room's tilt/shake/taps and iFreq0; wanderers with no phone). Phone: an SVG preview per
   scene (`hasScenePreview`). Tests 4/4 (vote), shaders compile in WebGL2 and render in headless Edge (SwiftShader). Not seen in Cinder.
 - 2026-11-28 (6.11.28.14): header without "Vous êtes" (the name alone, the words as its tooltip).
+- 2026-11-29 (6.11.29.1): jam.json on Hijaz Creep (96 bpm, F#, `hijaz` = F# G A# B C# D E, added to the WebApp's
+  `scales.ts` and synced with `pnpm sync-core`) and a second drums track, Tabla (ch 11). Tests 102/102; the bass pads come out
+  F#1 G1 A#1 B1 C#2 D2 E2 F#2. Restart the audience server (or `POST /admin/jam/reload`) to load it.
+
+- 2026-12-01 (6.12.1.1): `join-qr.mjs` says "Pane too narrow for the QR" (with the URL) when its terminal is narrower than the code, instead of wrapped lines. Start-Dev.ps1 now goes back to the top pane with `focus-pane -t 0` before splitting the QR off (`move-focus up` did nothing at launch: the QR ended up as a sliver at the bottom right).

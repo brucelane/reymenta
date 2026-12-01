@@ -35,6 +35,10 @@ async function draw() {
   if (!url) { console.log('No network address (Wi-Fi off?). Phone on USB: http://localhost:5192'); return; }
   // the address first (a short pane cuts the bottom), the code, then the hints only if the pane has room
   const qr = (await QRCode.toString(url, { type: 'terminal', small: true, errorCorrectionLevel: 'L' })).replace(/\n+$/, '');
+  // a pane narrower than the code wraps its lines: no readable code, so say so (2026-12-01)
+  const width = Math.max(...qr.split('\n').map((l) => l.replace(/\x1b\[[0-9;]*m/g, '').length));
+  const cols = process.stdout.columns || 0;
+  if (cols && cols < width) { console.log(`${url}\nPane too narrow for the QR (${cols} < ${width} columns): widen it.`); return; }
   console.log(`${url}\n${qr}`);
   const rows = process.stdout.rows || 0;
   if (!fixed && rows >= qr.split('\n').length + 3) console.log('USB phone: http://localhost:5192');
