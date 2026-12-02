@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ableton Live 13 et les sets Ableton en code</title>
+    <script type="module" crossorigin src="./assets/index-CvYvOiqZ.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DHzQY0zf.css">
+  </head>
+  <body>
+    <div class="reveal">
+      <div class="slides">
+        <!-- ============================================================ intro -->
+        <!-- in Cinder, while people arrive: the Wi-Fi welcome screen (fbo 6, pnpm wifi-qr) instead of this slide -->
+        <section class="title" data-cinder='{"iWeight0":0,"iWeight6":1}'>
+          <p class="kicker">French Riviera Ableton User Group · 18 décembre 2026</p>
+          <h1>Ableton Live&nbsp;13</h1>
+          <h3>les nouveautés, et lire/écrire des sets Ableton avec du code</h3>
+          <p class="who">Bruce Lane · batchass / Videodromm</p>
+        </section>
+
+        <section data-cinder='{"iWeight0":1,"iWeight6":0}'>
+          <h2>Au programme</h2>
+          <ol>
+            <li><strong>Live 13</strong> : ce qu'apporte la bêta publique</li>
+            <li><strong>Le fichier .als</strong> : ce qu'il y a dedans, les versions, ouvrir un set récent dans un Live plus ancien</li>
+            <li><strong>Un set Ableton, c'est des données</strong> : le lire et l'écrire depuis du code (projet Videodromm)</li>
+            <li>Démo, questions</li>
+            <li>Puis une <strong>jam audiovisuelle collaborative</strong> : vous jouez avec nous depuis vos téléphones</li>
+          </ol>
+        </section>
+
+        <!-- ============================================================ Live 13 -->
+        <section>
+          <section class="chapter">
+            <h2>1. Live 13</h2>
+            <p>bêta publique depuis le 10 novembre 2026 · sortie prévue début 2027</p>
+          </section>
+
+          <section>
+            <h2>Le calendrier</h2>
+            <ul>
+              <li>Bêta publique annoncée le <strong>10 novembre 2026</strong>, via le portail bêta d'Ableton (Centercode), places limitées</li>
+              <li>Ce soir : la <strong>bêta</strong> (13.0b27 au 25 novembre) ; version finale <strong>début 2027</strong>, pas de date précise</li>
+              <li>D'ici la sortie : Live 12 à <strong>-20 %</strong>, et tout Live 12 acheté donne droit à la <strong>même édition de Live 13</strong></li>
+              <li>macOS : <strong>Sonoma minimum</strong></li>
+            </ul>
+            <aside class="notes">Tout ce qui suit est montré dans la bêta : des détails peuvent changer d'ici la version finale. Prix de Live 13 pas affichés par Ableton (la presse en cite qui se contredisent) : ne pas en donner. Live 12 acheté après le 11 octobre 2026 : la mise à jour est déjà dans le compte. Rappeler : jamais un set important ouvert directement dans la bêta (chapitre 2). Matériel ce soir : le portable, une Move ; pas de Push, donc les nouveautés Push sont sur une seule diapo, sans démo.</aside>
+          </section>
+
+          <!-- one slide per feature (2026-11-26): live13-features.md has the sources -->
+          <section>
+            <h2>Step Sequencer</h2>
+            <ul>
+              <li>N'importe quel clip MIDI s'affiche en <strong>pas à pas</strong>, et revient en notes en un clic</li>
+              <li>De <strong>8 à 128 pas</strong> ; chaque rangée (une note, ou un pad de Drum Rack) a sa <strong>longueur</strong>, sa <strong>vitesse</strong> et son <strong>sens</strong> → polyrythmies sans calcul</li>
+              <li>Par pas : vélocité, <strong>probabilité</strong>, répétition (rolls), pitch bend, longueur, décalage</li>
+              <li>Swing par rangée</li>
+            </ul>
+            <aside class="notes">Démo (portable seul) : Drum Rack 808, nouveau clip, passer en step sequencer. Charley en 16 pas, kick en 12 pas, perc en 7 pas, sens « aller-retour » sur la perc : on entend la polyrythmie. Mettre 50 % de probabilité sur des ghost notes et des répétitions sur la caisse claire. Puis repasser le clip en notes : c'est un clip MIDI normal. Si on convertit un clip qui a des notes avant son début, Live prévient qu'elles seront perdues. Sur la Move, le séquenceur pas à pas existe déjà : c'est un peu la même idée ramenée dans Live.</aside>
+          </section>
+
+          <section>
+            <h2>ARA 2</h2>
+            <ul>
+              <li>Les plug-ins ARA travaillent <strong>directement sur le clip audio</strong> : plus besoin de « transférer » l'audio dans le plug-in</li>
+              <li><strong>Melodyne</strong> (Melodyne Essential fourni avec Live 13 Suite), SpectraLayers, Synthesizer V, Auto-Tune Pro…</li>
+              <li>Dans la bêta : <strong>vue Arrangement seulement</strong> ; <em>Bounce ARA Edits</em> pour figer les retouches</li>
+              <li>Pas encore compatibles : iZotope RX, Celemony Tonalic, IK ReSing</li>
+            </ul>
+            <aside class="notes">La demande la plus ancienne des utilisateurs de Live. Montrer seulement si Melodyne est installé sur le portable : une voix ou une basse en Arrangement, Melodyne sur la piste, corriger une note, Bounce. Sinon expliquer : avant, il fallait jouer le morceau pour que Melodyne « enregistre » l'audio. Pas en Session : les clips de Session n'ont pas de position fixe dans le temps, c'est logique. Les plug-ins VST3 ARA sont à activer dans les réglages.</aside>
+          </section>
+
+          <section>
+            <h2>Drum Synth</h2>
+            <ul>
+              <li>Un instrument de percussion natif, <strong>plus de 20 moteurs</strong> en 9 catégories : Kick, Snare, Rimshot, Hihat, Clap, Tom, Percussion, Cymbal, FX</li>
+              <li>Façon boîte à rythmes (808, 909, CR-78), modélisation physique (caisses modales, timbales, bongo, guiro…) et sons expérimentaux</li>
+              <li>Vélocité et <strong>MPE Slide</strong> sur le volume et le timbre ; suit le <strong>système d'accordage</strong> actif</li>
+              <li>Remplace les devices DS de Max for Live (dépréciés, les anciens sets s'ouvrent toujours)</li>
+            </ul>
+            <aside class="notes">Démo : un Drum Rack vide, un Drum Synth par pad (kick 808, snare modale, hihat, clap), puis le pattern du Step Sequencer. Changer de moteur sur le kick pendant que ça tourne. Tout synthétisé : zéro sample, set léger. L'accordage : avec un Tuning System chargé, les toms suivent la gamme. Sur la Move (si branchée en contrôleur), jouer les pads pour la vélocité.</aside>
+          </section>
+
+          <section>
+            <h2>Capture Automation</h2>
+            <ul>
+              <li>Comme <em>Capture MIDI</em>, mais pour les <strong>potards</strong> : touche <strong>N</strong> ou bouton Capture</li>
+              <li>Live écoute en permanence : vous tournez un paramètre sans enregistrer, Capture le récupère en <strong>automation</strong></li>
+              <li>Sur <strong>toutes les pistes</strong> : MIDI, audio, retours</li>
+              <li>Se combine avec Capture MIDI : notes et mouvements récupérés d'un coup</li>
+            </ul>
+            <aside class="notes">Démo : faire tourner une boucle, jouer avec le filtre d'un Auto Filter sans armer quoi que ce soit, s'arrêter sur un bon passage, appuyer sur N : l'automation apparaît. C'est la fin du « j'ai fait un super mouvement mais je n'enregistrais pas ». Avec le nanoKONTROL2 si je l'ai apporté : tourner un vrai potard, c'est plus parlant qu'à la souris.</aside>
+          </section>
+
+          <section>
+            <h2>Contextual Browsing</h2>
+            <ul>
+              <li>Choisir un device ou un preset <strong>depuis la chaîne de devices</strong> (ou les Device Slots), sans ouvrir le navigateur</li>
+              <li>Pré-écoute <strong>en contexte</strong> : on entend le preset sur la piste, dans le mix</li>
+              <li>Catégorie <strong>Recents</strong> (les 8 derniers devices), filtre <em>Created By</em></li>
+              <li>Hot-swap au clavier : <strong>Alt/Option + flèches</strong> haut/bas</li>
+            </ul>
+            <aside class="notes">Démo : sur une piste qui joue, cliquer à droite du dernier device, choisir un effet ; puis faire défiler les presets d'un Drum Synth avec Alt + flèches pendant que la boucle tourne. Petit changement, mais c'est celui qu'on utilise le plus au quotidien : le navigateur à gauche peut rester fermé.</aside>
+          </section>
+
+          <section>
+            <h2>Racks : 32 macros et Round Robin</h2>
+            <ul>
+              <li><strong>32 macros</strong> par Rack (deuxième banque 17-32)</li>
+              <li>Une <strong>courbe</strong> par macro (points d'inflexion) ; une macro peut être un <strong>bouton</strong></li>
+              <li><strong>Macro Map Mode</strong> : une macro <em>module</em> un paramètre (Mod) au lieu de le piloter (Remote)</li>
+              <li><strong>Round Robin</strong> : les notes passent tour à tour dans les chaînes d'un Instrument Rack ou d'un MIDI Effect Rack</li>
+              <li>Vu-mètres entre les devices, Drum Racks plus rapides à charger</li>
+            </ul>
+            <aside class="notes">Round Robin, c'est le classique des batteries réalistes : 3 samples de caisse claire dans 3 chaînes, chaque coup prend le suivant, fini l'effet mitraillette. Marche aussi pour alterner des synthés note par note. Macro en mode Mod : la macro décale le paramètre autour de sa valeur au lieu de l'écraser, comme les modulateurs de Live 12. Démo rapide : Instrument Rack, 3 chaînes avec des sons différents, Round Robin, jouer des noires.</aside>
+          </section>
+
+          <section>
+            <h2>Looplet</h2>
+            <ul>
+              <li>Un device Max for Live : <strong>4 têtes de lecture</strong> sur un seul échantillon</li>
+              <li>Chaque tête : sa zone, son sens, sa transposition, son étirement</li>
+              <li>Effets de bande (arrêt, lecture à l'envers), granulaire, boucles aller-retour ; marche sans warp</li>
+              <li>Téléchargement gratuit pour Live 13 Suite à la sortie</li>
+            </ul>
+            <aside class="notes">Démo : glisser une boucle de basse ou une voix, placer les 4 têtes sur des zones différentes, une à l'envers, une transposée à l'octave : un sample devient une texture. Pour le live : une phrase captée et transformée en nappe en quelques secondes. Sur Push 3 chaque tête a sa couleur (pas de Push ce soir).</aside>
+          </section>
+
+          <section>
+            <h2>Transient Shaper</h2>
+            <ul>
+              <li>Deux réglages : <strong>Attack</strong> (le claquement) et <strong>Sustain</strong> (la queue)</li>
+              <li>Option <strong>Clip</strong> : jamais au-dessus de 0 dBFS ; Dry/Wet</li>
+              <li>Batterie plus sèche ou plus ample, basse plus percutante, guitare acoustique moins « pianotée »</li>
+            </ul>
+            <aside class="notes">Démo sur la boucle Drum Synth : Attack à fond, la caisse claire claque ; Sustain à fond, la pièce s'ouvre ; Sustain en négatif, sec comme une boîte à rythmes. Avant il fallait un plug-in tiers ou bricoler avec un compresseur. Pour moi (bassiste) : sur une basse au doigt, un peu d'Attack remplace beaucoup de compression.</aside>
+          </section>
+
+          <section>
+            <h2>Clipper</h2>
+            <ul>
+              <li>Écrête le signal au lieu de le compresser : du niveau en plus, sans pompage</li>
+              <li>Courbes <strong>dure</strong> et <strong>douce</strong></li>
+              <li><strong>Lift</strong> : remonte les passages calmes</li>
+              <li><strong>Delta</strong> : écouter seulement ce qui est retiré ; affichage en dB de ce qui est écrêté</li>
+            </ul>
+            <aside class="notes">Le clipper est l'arme des producteurs de drum'n'bass et de trap : sur la batterie ou le bus, il rabote les pointes que l'oreille ne remarque pas, et on gagne plusieurs dB. Démo : sur la boucle, monter le gain, activer Delta : on n'entend que des petits clics, preuve qu'on ne retire presque rien. Puis courbe douce contre dure.</aside>
+          </section>
+
+          <section>
+            <h2>Envelope Clips</h2>
+            <ul>
+              <li>Un nouveau type de clip, sur les <strong>pistes de retour</strong></li>
+              <li>Il ne contient que des <strong>enveloppes</strong> : mixer, devices, plug-ins</li>
+              <li>En Session : modulation <em>et</em> automation, lancé comme n'importe quel clip</li>
+              <li>En Arrangement : modulation ; presets d'Envelope Clips dans le navigateur</li>
+            </ul>
+            <aside class="notes">Jusqu'ici une piste de retour n'avait pas de clips : impossible de lancer « une montée de reverb » ou « un delay qui s'emballe » depuis une scène. Maintenant on peut : une scène = des clips + les mouvements d'effets qui vont avec. Démo : retour avec un Echo, un Envelope Clip qui monte le feedback sur 4 mesures, le lancer avec la scène. Pour un set live, c'est la nouveauté la plus utile.</aside>
+          </section>
+
+          <section>
+            <h2>Multiband Rack</h2>
+            <ul>
+              <li>Un Rack d'effets coupé en <strong>3 bandes</strong> : graves, médiums, aigus</li>
+              <li>N'importe quel effet par bande, natif ou plug-in tiers</li>
+              <li>Filtres de séparation : 24 dB phase minimale, 6 dB phase minimale, <strong>24 dB phase linéaire</strong> (latence au choix)</li>
+            </ul>
+            <aside class="notes">Avant : 3 chaînes avec des EQ Eight réglés à la main pour faire le découpage, et des problèmes de phase. Démo : saturation seulement sur les médiums d'une basse (le grave reste propre, c'est le classique du son de basse moderne), ou une reverb seulement dans les aigus. Phase linéaire pour le mastering (plus de latence), phase minimale pour le live.</aside>
+          </section>
+
+          <section>
+            <h2>Mid-Side Rack</h2>
+            <ul>
+              <li>Un Rack d'effets qui sépare le signal stéréo en <strong>Mid</strong> (le centre) et <strong>Side</strong> (les côtés)</li>
+              <li>Un traitement par partie, puis retour en stéréo</li>
+              <li>Exemples : reverb seulement sur les côtés, grave en mono, élargir un pad sans toucher la voix</li>
+            </ul>
+            <aside class="notes">Ce qu'on faisait avec Utility + deux chaînes et des réglages pas évidents. Démo : sur un pad stéréo, Saturator sur le Side, couper le grave du Side (grave en mono = club-friendly), écouter le Mid seul puis le Side seul. Se combine avec le Multiband Rack : un Mid-Side dans une bande.</aside>
+          </section>
+
+          <section>
+            <h2>Device Slots</h2>
+            <ul>
+              <li>Une nouvelle section du <strong>mixer</strong> : les devices de <strong>toutes les pistes</strong> d'un coup d'œil</li>
+              <li>Glisser un device dans un slot, « + » pour en insérer un, allumer/éteindre</li>
+              <li>La clé à molette ouvre la fenêtre d'un plug-in</li>
+              <li>View &gt; Mixer Controls pour l'afficher</li>
+            </ul>
+            <aside class="notes">Comme les inserts d'une console ou d'un autre DAW : on voit tout le set sans cliquer piste par piste. Démo : ouvrir le mixer sur le set de démo, éteindre tous les Clippers en un coup d'œil, ajouter un effet depuis le slot avec le Contextual Browsing. Pratique pour retrouver « quel plug-in mange le CPU ».</aside>
+          </section>
+
+          <section>
+            <h2>Effets Softube</h2>
+            <ul>
+              <li>Pack <strong>Classic Dynamics &amp; EQ by Softube</strong>, 5 effets Max for Live :</li>
+              <li><strong>FET Compressor</strong> (rapide, agressif) · <strong>Opto Compressor</strong> (doux, lent)</li>
+              <li><strong>BCA Compressor</strong> · <strong>BCA Equaliser</strong> · <strong>BCA Drive</strong> (couleur console)</li>
+              <li>Téléchargement gratuit avec Live 13 Suite</li>
+            </ul>
+            <aside class="notes">Softube fait des émulations de matériel vintage très réputées. FET = l'esprit du 1176, Opto = celui du LA-2A (sans les noms de marque). Démo : FET sur la batterie avec un ratio fort, Opto sur une basse ou une voix ; BCA Drive sur le bus pour « coller » le mix. Petite démo seulement, l'intérêt est surtout de ne plus devoir acheter ces classiques à part.</aside>
+          </section>
+
+          <section>
+            <h2>Carte de tempo</h2>
+            <ul>
+              <li>L'export audio/vidéo peut écrire les <strong>changements de tempo et de signature</strong> dans un fichier MIDI</li>
+              <li>Le morceau garde ses accélérations et ses 7/8 quand on l'ouvre dans un autre logiciel</li>
+              <li>MIDI exporté en <strong>480 ticks par noire</strong> (au lieu de 96) : timing plus précis</li>
+            </ul>
+            <aside class="notes">Pas d'éditeur de tempo nouveau : c'est un export. Utile pour envoyer un morceau à un mixeur qui travaille dans un autre DAW, ou à un clip vidéo synchronisé. Lien avec le chapitre 3 : c'est le genre d'information qu'on lit aussi directement dans le .als (notre outil lit déjà tempo et locators). Link a aussi un nouveau mode Arrangement, en plus de Tempo Only et Start Stop.</aside>
+          </section>
+
+          <section>
+            <h2>Windows : écrans haute résolution</h2>
+            <ul>
+              <li>Meilleure prise en charge des écrans <strong>HiDPI</strong> (4K, portables à 150-200 %)</li>
+              <li>Fenêtres de plug-ins : la mise à l'échelle automatique est maintenant <strong>désactivée par défaut</strong></li>
+              <li>Une option de compatibilité pour les vieux plug-ins qui s'affichent trop petits ou flous</li>
+            </ul>
+            <aside class="notes">À VÉRIFIER dans Préférences de la bêta avant la réunion (noms exacts des options) : la source était un résumé des release notes. Montrer sur mon portable Windows à 150 % si possible : un plug-in récent net, un ancien avec l'option de compatibilité. Les utilisateurs Mac ne sont pas concernés.</aside>
+          </section>
+
+          <section>
+            <h2>Séparation de stems</h2>
+            <ul>
+              <li>Séparer un morceau en voix, batterie, basse, autres, depuis Live (arrivé en 12.3)</li>
+              <li>Live 13 : les <strong>modèles</strong> ne sont plus dans l'installeur, ils sont <strong>téléchargés</strong> au premier démarrage</li>
+              <li>Installeur plus léger ; séparation indisponible pendant le téléchargement</li>
+              <li>Les modèles pourront être mis à jour sans nouvelle version de Live</li>
+            </ul>
+            <aside class="notes">Point pratique : en concert ou dans une salle sans internet, lancer Live 13 une fois chez soi, connecté, pour que les modèles soient là. Démo : séparer une boucle, récupérer la basse seule, la mettre dans Looplet. Dernier point (modèles mis à jour à part) : c'est ma déduction, pas une annonce d'Ableton, à dire comme tel.</aside>
+          </section>
+
+          <section>
+            <h2>Push 3 (et Push 2)</h2>
+            <ul>
+              <li>Push 3 : Step Sequencer et édition expressive sur les pads, <strong>Custom Layouts</strong>, <strong>Performance Mixer</strong>, navigation des devices à la molette</li>
+              <li>Construire des Racks (y compris Multiband et Mid-Side) depuis le Push</li>
+              <li>Push 2 : le Step Sequencer et la plupart des nouveautés du mode Device</li>
+            </ul>
+            <aside class="notes">Pas de Push ce soir : diapo rapide. Si quelqu'un dans la salle a un Push 3 avec la bêta, l'inviter à montrer. J'ai une Move : elle n'est pas dans les annonces Live 13 ; ses sets s'ouvrent dans Live comme avant.</aside>
+          </section>
+        </section>
+
+        <!-- ============================================================ .als -->
+        <section>
+          <section class="chapter">
+            <h2>2. Le fichier .als</h2>
+            <p>un set Live, c'est du XML compressé</p>
+          </section>
+
+          <section>
+            <h2>Ouvrir un .als</h2>
+            <p>Un <code>.als</code> est un fichier <strong>XML compressé avec gzip</strong> :</p>
+            <pre><code class="language-bash">gzip -dc MonSet.als | head -2</code></pre>
+            <pre><code class="language-xml">&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;Ableton MajorVersion="5" MinorVersion="12.0_12402" SchemaChangeCount="2"
+         Creator="Ableton Live 12.4b17" Revision="d85a94ab…"&gt;</code></pre>
+            <p>Tout le reste suit : tempo, pistes, clips, notes, devices, automation, chemins des samples…</p>
+          </section>
+
+          <section>
+            <h2>Où est la version ?</h2>
+            <table>
+              <tr><th>Attribut</th><th>Ce que c'est</th></tr>
+              <tr><td><code>MajorVersion</code></td><td>famille de format (5 pour Live 12)</td></tr>
+              <tr><td><code>MinorVersion</code></td><td><code>12.0_&lt;build&gt;</code> : Live refuse un set plus récent que lui</td></tr>
+              <tr><td><code>SchemaChangeCount</code></td><td>changements de format à l'intérieur d'une même <code>MinorVersion</code></td></tr>
+              <tr><td><code>Creator</code></td><td>le Live qui a enregistré le set ; un <code>b</code> = bêta</td></tr>
+            </table>
+            <p class="small">La version n'apparaît nulle part ailleurs : les devices stockent leurs paramètres, pas de version.</p>
+          </section>
+
+          <section>
+            <h2>Un set Live 13 dans Live 12 ?</h2>
+            <ul>
+              <li>Ableton : un set enregistré par une version plus récente <strong>ne s'ouvre pas</strong> dans une plus ancienne (comme Live 12 → Live 11)</li>
+              <li>Changer l'en-tête suffit parfois <strong>entre deux versions du même format</strong> (une bêta 12.4 → 12.4.3 : seul <code>Creator</code> marque la bêta)</li>
+              <li>Pour 13 → 12, les nouveautés (Drum Synth, clips step sequencer, Envelope Clips, Racks à 32 macros…) n'existent pas dans Live 12 : au mieux elles disparaissent</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Les bonnes habitudes avec la bêta</h2>
+            <ol>
+              <li><strong>Copie Live 12</strong> du projet avant de l'ouvrir dans Live 13 (« Enregistrer sous… »)</li>
+              <li><strong>Collect All and Save</strong> : les samples dans le projet</li>
+              <li>Exporter les <strong>pistes en audio</strong> (stems) et le <strong>MIDI</strong> des clips importants</li>
+              <li>Figer (Freeze/Flatten) ce qui utilise des devices propres à Live 13</li>
+              <li>Pour revenir : reconstruire dans Live 12 à partir des stems et du MIDI</li>
+            </ol>
+          </section>
+
+          <section>
+            <h2>Live 12 vs Live 13 : le format</h2>
+            <ul>
+              <li>En-tête : <code>MinorVersion="12.0_12402"</code> → <code>"13.0_13013"</code> (<code>MajorVersion="5"</code> ne bouge pas)</li>
+              <li>Un set Live 12 simplement réenregistré par Live 13 grossit déjà :
+                <ul>
+                  <li>chaque clip MIDI reçoit un <strong>step sequencer vide</strong> (16 pas × 8 rangées)</li>
+                  <li>chaque rack passe à <strong>32 macros</strong>, les mappings ont une <strong>courbe</strong></li>
+                  <li>les <strong>pistes de retour</strong> ont désormais un séquenceur et des slots (pour les Envelope Clips)</li>
+                </ul>
+              </li>
+              <li>Nouveaux éléments : <code>DrumSynth</code> (un par pad), <code>AudioEffectMultibandGroupDevice</code>, <code>AutoFilter2</code>, <code>EnvelopeClip</code></li>
+              <li>Clip step sequencer : <code>MidiClipType="1"</code>, les notes n'existent que comme <strong>pas</strong> : zéro <code>MidiNoteEvent</code></li>
+            </ul>
+            <aside class="notes">Mesuré le 17/11/2026 sur Live 12.4.16 et Live 13.0b25 : Quick Start Beat (template Live 12) réenregistré sans rien changer, puis avec Drum Synth, Multiband Rack, Envelope Clip sur un retour, et un clip step sequencer. Détails dans repos/ableton.md. Le DefaultLiveSet de Live 13 bêta est identique à celui de Live 12 (enregistré par 12.1).</aside>
+          </section>
+
+          <section>
+            <h2>Ouvrir un set Live 13 dans Live 12</h2>
+            <ul>
+              <li>Changer seulement l'en-tête : Live 12 lit tout le fichier… puis <strong>plante</strong></li>
+              <li>Coupable trouvé par élimination : les <strong>pistes de retour</strong> (leur nouveau séquenceur)</li>
+              <li>Recette : en-tête + retirer le <code>MainSequencer</code> des retours + vider leurs slots → <strong>le set s'ouvre</strong> ; le reste (32 macros, step sequencers vides…) est ignoré</li>
+              <li>Un périphérique Live 13 (Drum Synth…) : Live 12 refuse <strong>tout le set</strong>, « corrompu : classe inconnue 'DrumSynth' » → il faut les retirer, leur son est perdu</li>
+              <li>Les clips step sequencer reviennent <strong>vides</strong> ; les clips de notes classiques jouent</li>
+              <li>Un <strong>script</strong> fait tout ça, et transforme les clips step sequencer en <strong>notes</strong> : <code>pnpm als13to12 "set.als"</code> → « set (Live 12).als », toujours une <strong>copie</strong></li>
+            </ul>
+            <aside class="notes">Testé dans Live 12.4.16 : en-tête seul = « erreur grave » (access violation après le chargement). Une dizaine de variantes pour isoler la cause : macros, Max for Live, step sequencers, valeurs… seule la suppression du MainSequencer des retours compte. Fichiers dans abletonmeeting/als/bisection (min-plain, min-features-nonew, min-stepseq). Démo : TSWebsocketServer, pnpm als13to12 sur StepSequencer13.als, puis l'ouvrir dans Live 12 (Live 13 fermé) : le rythme du step sequencer est là, en notes. Le script retire aussi l'automation des périphériques retirés et liste ce qu'il a enlevé.</aside>
+          </section>
+        </section>
+
+        <!-- ============================================================ code -->
+        <section>
+          <section class="chapter">
+            <h2>3. Un set Ableton, c'est des données</h2>
+            <p>le lire et l'écrire depuis du code : le projet Videodromm</p>
+          </section>
+
+          <section>
+            <h2>Videodromm</h2>
+            <ul>
+              <li>Visuels en direct (shaders GLSL) pilotés par la musique et le MIDI</li>
+              <li>Une application web : éditeur de shaders, <strong>Strudel</strong> (live coding musical), tablatures, contrôleurs MIDI</li>
+              <li>Le set Ableton de chaque morceau sert de <strong>référence</strong> : tempo, sections, notes, sons</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Lire un set (dans le navigateur)</h2>
+            <ul>
+              <li>Décompresser (<code>DecompressionStream("gzip")</code>), parser le XML (<code>DOMParser</code>)</li>
+              <li>Tempo, <strong>locators</strong> nommés <code>#intro</code>, <code>#chorus</code>… → les sections du morceau</li>
+              <li>Les clips MIDI de l'arrangement des pistes nommées <code>tab…</code> :
+                <ul>
+                  <li><code>tabbass</code> → une <strong>tablature de basse</strong> (choix des cordes et des doigts)</li>
+                  <li><code>tabbd</code>, <code>tabsn</code>, <code>tabchh</code>… → batterie</li>
+                  <li>→ un <strong>patch Strudel</strong> qui rejoue le morceau</li>
+                </ul>
+              </li>
+              <li>Les sections pilotent aussi l'enchaînement des shaders</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Les sons d'un set → Strudel</h2>
+            <ul>
+              <li>Pistes audio nommées <code>smp&lt;son&gt;</code> (one-shots) ou <code>smploop&lt;son&gt;</code> (boucles)</li>
+              <li>Chaque clip devient un échantillon : coupé là où le clip le joue (ffmpeg), les marqueurs de warp convertis en secondes</li>
+              <li>→ une banque Strudel (<code>strudel.json</code>) et un patch de départ qui rejoue les clips à leur place</li>
+              <li>Un outil prépare un set existant : renomme les pistes, rassemble les samples, signale effets et automation (qui ne passent pas)</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Écrire un set : Strudel → Ableton</h2>
+            <ul>
+              <li>Partir d'un set modèle vide enregistré par Live (une piste MIDI, une piste audio)</li>
+              <li>Cloner les pistes pour chaque partie du patch : une piste MIDI (les notes) et une piste audio (le rendu)</li>
+              <li>Écrire le tempo, les locators, les clips, les <strong>warp markers</strong> (0 s → temps 0, 1 s → bpm/60 temps)</li>
+              <li>Résultat : <code>&lt;dossier&gt;-strudel.als</code>, à ouvrir et continuer dans Live</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Ce que Live n'a pas aimé</h2>
+            <ul>
+              <li><strong>Identifiants en double</strong> : chaque élément pilotable a un id (<code>Pointee</code>, <code>ControllerTargets</code>) unique dans le set ; Live « répare » et prévient → tout renuméroter à partir de <code>NextPointeeId</code></li>
+              <li><strong>Samples « manquants »</strong> : chemin relatif au set (<code>RelativePathType="1"</code>), pas au projet</li>
+              <li><strong>Enregistrement refusé</strong> (« hors d'un dossier de projet ») : il faut le dossier <code>Ableton Project Info</code></li>
+              <li>Modifier le XML comme du texte, pas le re-sérialiser : moins de risques de casser ce qu'on ne comprend pas</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Pour aller plus loin</h2>
+            <ul>
+              <li>Un .als se lit avec n'importe quel langage : gzip + un parseur XML</li>
+              <li>Idées : inventaire des plug-ins d'un set, liste des samples manquants, extraire le MIDI de tous les clips, comparer deux versions d'un set…</li>
+              <li>Toujours sur une <strong>copie</strong> : le format n'est pas documenté et change d'une version à l'autre</li>
+            </ul>
+          </section>
+        </section>
+
+        <!-- ============================================================ questions -->
+        <section class="title" data-cinder='{"iWeight0":1,"iWeight1":0,"iWeight2":0,"iWeight3":0}'>
+          <h2>Démo et questions</h2>
+          <p>Live 13 bêta · lecture d'un set · Strudel → Ableton</p>
+          <p class="who">Merci ! Et ensuite : la jam, depuis vos téléphones</p>
+        </section>
+
+        <!-- ============================================================ the jam (last slide, stays up during it): in
+             Cinder the slides make way for the QR code + show code (fbo 1), the phones' emojis (fbo 2) and one
+             avatar per phone around the edges (fbo 3) -->
+        <section class="title" data-cinder='{"iWeight0":0,"iWeight1":1,"iWeight2":1,"iWeight3":1}'>
+          <h2>Jouez avec nous</h2>
+          <p>Scannez le QR code à l'écran, ou ouvrez <strong>live.brucelane.fr</strong> et tapez le code</p>
+          <p class="who">Jam audiovisuelle collaborative : choisissez une piste, jouez les pads, lancez des clips, envoyez vos emojis</p>
+          <aside class="notes">La jam (studies/reymenta-jam.md) : le serveur audience doit tourner avec le Jam ouvert (POST /admin/jam/on, ou JAM_OPEN=1 comme Start-Dev), Live avec le template de la jam et Link activé. Les téléphones jouent par le réseau, rien à brancher de plus. Cinder montre le QR + le code (fbo 1) à la place des diapos, les emojis (fbo 2) et un avatar par téléphone autour (fbo 3). Laisser ~30 s pour scanner. Le portail doit être ouvert (Show-Access.ps1 plan/open). Cette diapo reste affichée pendant toute la jam.</aside>
+        </section>
+      </div>
+    </div>
+  </body>
+</html>
