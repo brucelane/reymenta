@@ -27,7 +27,7 @@ export default defineConfig(({ mode, command }) => ({
   server: {
     host: true,
     port: 5192,
-    proxy: { '/ws': { target: 'ws://127.0.0.1:5191', ws: true }, '/api/library': { target: 'http://127.0.0.1:5191' }, '/api/jamjoin': { target: 'http://127.0.0.1:5191' } },
+    proxy: { '/ws': { target: 'ws://127.0.0.1:5191', ws: true }, '/api/library': { target: 'http://127.0.0.1:5191' }, '/api/jamjoin': { target: 'http://127.0.0.1:5191' }, '/api/tabclock': { target: 'http://127.0.0.1:5191' } },
   },
   build: {
     outDir: '../dist',

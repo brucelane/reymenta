@@ -90,9 +90,74 @@ export function audioState(): string {
   try { return getAudioContext().state; } catch { return 'unknown'; }
 }
 
+// ---------- the bass sound and the small speaker (2026-12-04) ----------
+// A phone's speaker plays almost nothing under ~200 Hz, so a sine/FM bass around E2 (82 Hz) vanishes and only the
+// drums are heard. Both settings change only what this player sounds (the patch text, tab and exports stay): every
+// event tagged .color("bass") gets the chosen voice (its own sound's keys dropped first), and "small speaker" moves
+// it up an octave with some grit (harmonics where a phone speaker plays). Applied as a .withValue() on the last
+// expression, through a function on globalThis that Strudel's evaluated code can reach.
+export type BassVoice = 'patch' | 'synth' | 'acid' | 'square' | 'reese';
+export const BASS_VOICES: BassVoice[] = ['patch', 'synth', 'acid', 'square', 'reese'];
+export interface BassSound { voice: BassVoice; small: boolean; cutoff: number; resonance: number }
+const VOICES: Record<Exclude<BassVoice, 'patch'>, Record<string, unknown>> = {
+  // a saw through a resonant low-pass with a short filter envelope: the classic synth bass
+  synth: { s: 'sawtooth', lpenv: 3, lpdecay: 0.15, attack: 0.005, decay: 0.3, sustain: 0.5, release: 0.08 },
+  // more resonance and envelope, a little drive
+  acid: { s: 'sawtooth', lpenv: 5, lpdecay: 0.12, attack: 0.003, decay: 0.2, sustain: 0.3, release: 0.05, distort: 1.4, distortvol: 0.5 },
+  square: { s: 'square', lpenv: 2, lpdecay: 0.2, attack: 0.005, decay: 0.3, sustain: 0.6, release: 0.08 },
+  reese: { s: 'supersaw', detune: 0.35, unison: 3, spread: 0.2, attack: 0.01, sustain: 1, release: 0.1 },
+};
+/** the cutoff/resonance each voice starts from (the sliders move them) */
+export const VOICE_FILTER: Record<Exclude<BassVoice, 'patch'>, { cutoff: number; resonance: number }> = {
+  synth: { cutoff: 900, resonance: 8 }, acid: { cutoff: 500, resonance: 18 }, square: { cutoff: 1200, resonance: 4 }, reese: { cutoff: 700, resonance: 3 },
+};
+/** the patch's own sound keys, dropped before a voice is put on */
+const SOUND_KEYS = ['s', 'n', 'bank', 'fmi', 'fmh', 'fmdecay', 'fmsustain', 'fmenv', 'fmattack', 'fmrelease', 'fmwave', 'detune', 'unison', 'spread',
+  'cutoff', 'resonance', 'lpenv', 'lpattack', 'lpdecay', 'lpsustain', 'lprelease', 'hcutoff', 'hresonance', 'distort', 'distortvol', 'pw', 'pwrate', 'pwsweep',
+  'attack', 'decay', 'sustain', 'release', 'vib', 'vibmod', 'shape', 'crush', 'coarse'];
+const BASS_KEY = 'ws:bassSound';
+function loadBass(): BassSound {
+  const d: BassSound = { voice: 'patch', small: false, cutoff: 900, resonance: 8 };
+  try { return { ...d, ...JSON.parse(localStorage.getItem(BASS_KEY) ?? '{}') }; } catch { return d; }
+}
+let bass = loadBass();
+export const bassSound = () => bass;
+const bassChanged = () => bass.voice !== 'patch' || bass.small;
+const midiOf = (n: unknown): number | undefined => {
+  if (typeof n === 'number') return n;
+  if (typeof n === 'string') { try { return noteToMidi(n); } catch { return undefined; } }
+  return undefined;
+};
+(globalThis as Record<string, unknown>).__wsBass = (v: unknown) => {
+  if (!v || typeof v !== 'object' || (v as { color?: unknown }).color !== 'bass') return v;
+  const o: Record<string, unknown> = { ...(v as Record<string, unknown>) };
+  if (bass.voice !== 'patch') {
+    for (const k of SOUND_KEYS) delete o[k];
+    Object.assign(o, VOICES[bass.voice], { cutoff: bass.cutoff, resonance: bass.resonance });
+  }
+  if (bass.small) {
+    const m = midiOf(o.note);
+    if (m !== undefined) o.note = m + 12;
+    // a pure tone has no harmonics for a phone to play: some drive (more than the patch's, if it has some)
+    o.distort = Math.max(Number(o.distort ?? 0) || 0, 1.6);
+    if (o.distortvol === undefined) o.distortvol = 0.5;
+  }
+  return o;
+};
+const withBass = (code: string) => (bassChanged() ? `${code.replace(/;\s*$/, '')}\n.withValue(globalThis.__wsBass)` : code);
+/** what was last given to evaluate (before the bass), to play it again when the bass changes */
+let lastEval = '';
+/** Sets the bass sound; while playing, the pattern is evaluated again at once (the bar goes on). */
+export async function setBassSound(change: Partial<BassSound>): Promise<void> {
+  bass = { ...bass, ...change };
+  try { localStorage.setItem(BASS_KEY, JSON.stringify(bass)); } catch { /* blocked */ }
+  if (state.playing && lastEval) await evaluateOrThrow(lastEval);
+}
+
 async function evaluateOrThrow(code: string): Promise<unknown> {
   evalError = null;
-  const pattern = await evaluate(code);
+  lastEval = code;
+  const pattern = await evaluate(withBass(code));
   if (evalError) {
     const err = evalError;
     evalError = null;

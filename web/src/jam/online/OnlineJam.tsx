@@ -41,6 +41,7 @@ const TEXTS = {
     ended: 'Session terminée (une heure). Entrez à nouveau pour continuer.', error: 'Connexion impossible pour le moment. Réessayez dans un instant.',
     lost: 'Connexion perdue.', captcha: 'Vérification anti-robot refusée : réessayez.', tooMany: 'Trop de tentatives depuis votre connexion : réessayez dans quelques minutes.',
     muted: 'coupé (trop de messages)', players: 'Dans la salle', you: 'vous', alone: 'Seul pour le moment : partagez le lien.',
+    inBrowser: 'Depuis l’application, la salle s’ouvre dans votre navigateur.',
     home: 'Accueil', minutes: (m: number) => `encore ${m} min`,
     roles: { music: '🎹 Musique', visuals: '🌀 Visuels', strudel: '⌨ Strudel' } as Record<Role, string>,
     send: 'Envoyer à la salle', sent: 'Envoyé', wait: 'Attendez deux secondes', long: `Trop long (${MAX_CODE} caractères au plus)`,
@@ -64,6 +65,7 @@ const TEXTS = {
     ended: 'Session over (one hour). Enter again to go on.', error: "Can't connect right now. Try again in a moment.",
     lost: 'Connection lost.', captcha: 'Robot check refused: try again.', tooMany: 'Too many tries from your connection: try again in a few minutes.',
     muted: 'muted (too many messages)', players: 'In the room', you: 'you', alone: 'On your own for now: share the link.',
+    inBrowser: 'From the app, the room opens in your browser.',
     home: 'Home', minutes: (m: number) => `${m} min left`,
     roles: { music: '🎹 Music', visuals: '🌀 Visuals', strudel: '⌨ Strudel' } as Record<Role, string>,
     send: 'Send to the room', sent: 'Sent', wait: 'Wait two seconds', long: `Too long (${MAX_CODE} characters at most)`,
@@ -184,6 +186,10 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
   const enter = async () => {
     if (!ROOM_RE.test(room) || session.current) return;
     try { localStorage.setItem(ROOM_KEY, room); } catch { /* blocked */ }
+    // the Android app's page is http://localhost, a hostname Cloudflare Turnstile refuses (no token: "robot check
+    // refused", 2026-12-04): the app opens the room on live.brucelane.fr in the phone's browser instead (Capacitor
+    // hands a link to another host to the system browser)
+    if (isNativeApp) { window.location.href = link; return; }
     setPhase('connecting');
     // inside the tap: browsers only start audio from a user gesture
     const id = newPlayerId();
@@ -383,6 +389,7 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
           {phase === 'connecting' ? t.connecting : t.join(room || '…')}
         </button>
       </div>
+      {isNativeApp && <p className="oj-dim">{t.inBrowser}</p>}
       {/* Cloudflare Turnstile's checkbox, shown only when it needs the person (web/src/turnstile.ts) */}
       <div id="cf-turnstile-slot" className="turnstile" />
       {ROOM_RE.test(room) && <ShareLink t={t} link={link} copied={copied} copy={copy} />}

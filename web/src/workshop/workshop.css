@@ -146,6 +146,12 @@
 .ws-nownext { display: grid; grid-template-columns: 3fr 2fr; gap: 8px; }
 .ws-notebox { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px; border: 1px solid #2a2a33; border-radius: 12px; }
 .ws-notebox b { font-size: 28px; line-height: 1.1; color: #9ad; }
+/* the bass sound row (BassSoundRow.tsx) */
+.ws-bass { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; margin: 8px 0; text-align: left; }
+.ws-bass-field { display: flex; flex-direction: column; gap: 2px; min-width: 120px; flex: 1 1 120px; }
+.ws-bass-check { display: flex; align-items: center; gap: 6px; min-height: 36px; }
+/* one line each, never wrapping: the box keeps its height whatever the note's text (2026-12-04) */
+.ws-notebox > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .ws-notebox.big { border-color: var(--me); }
 .ws-notebox.big b { font-size: 44px; color: #fff; }
 .ws-neck { overflow-x: auto; }
@@ -160,3 +166,29 @@
 .neck-finger { fill: #000; font-size: 12px; font-weight: 700; text-anchor: middle; }
 .ws-score { padding: 8px 10px; border: 1px solid #2a2a33; border-radius: 12px; }
 .ws-score p { margin: 2px 0; }
+
+/* every musician's part (2026-12-03, PartsView.tsx): landscape first, the part menu on one line */
+.pv { width: 100%; }
+.pv-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.pv-check { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; }
+.pv-follow { color: #4dff9a; font-size: 12px; }
+.pv-sheet { max-height: 70vh; overflow-y: auto; }
+.pv-row { display: block; margin-bottom: 4px; }
+.pv-bg { fill: #1b1b1b; }
+.pv-cur { fill: #2c2a14; }
+.pv-num { fill: #aaa; font-size: 9px; }
+.pv-sec { fill: #f0c8ff; font-size: 10px; font-weight: bold; }
+.pv-rep { fill: #ffd36b; font-size: 11px; font-weight: bold; text-anchor: end; }
+.pv-line { stroke: #888; stroke-width: 1; }
+.pv-repline { stroke: #ffd36b; stroke-width: 2.5; }
+.pv-outer { stroke: #5fd3e8; stroke-width: 2; }
+.pv-outertext { fill: #5fd3e8; font-size: 11px; font-weight: bold; text-anchor: end; }
+.pv-lane { stroke: #555; stroke-width: 1; }
+.pv-lane.strong { stroke: #888; }
+.pv-lanename { fill: #bbb; font-size: 9px; }
+.pv-note { fill: #eee; font-size: 11px; font-family: monospace; text-anchor: middle; }
+.pv-note.pv-ghost { fill: #999; font-size: 8px; }
+.pv-note.pv-accent { font-weight: bold; font-size: 13px; fill: #fff; }
+.pv-block { fill: #6fa8ff; opacity: 0.85; }
+.pv-blocktext { fill: #0b1a33; font-size: 7px; font-family: monospace; }
+.pv-playhead { stroke: #ff5050; stroke-width: 2; }

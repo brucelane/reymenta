@@ -20,6 +20,8 @@ const HydraSection = lazy(() => import('./HydraSection'));
 const ExportSection = lazy(() => import('./ExportSection'));
 // practising the tab: loop, speed, count-in, the bass muted, the microphone (2026-11-20)
 const PracticeSection = lazy(() => import('./PracticeSection'));
+// every musician's part (2026-12-03): bass, drums, guitars, keys, folded, following the Strudel or the PC's song
+const PartsView = lazy(() => import('./PartsView'));
 
 const BPB = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 7.5, 8, 9, 12];
 
@@ -37,6 +39,7 @@ export function TrackScreen({ t, lang, lib, folder, cat, setLib, update, fretboa
   const [hydraOpen, setHydraOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
+  const [partsOpen, setPartsOpen] = useState(false);
   // the patch playing: the bass tab follows its bar; stopped, the tab stays where it was
   const [clock, setClock] = useState<ClockAt | undefined>();
   const onClock = (c: ClockAt | undefined) => {
@@ -141,6 +144,18 @@ export function TrackScreen({ t, lang, lib, folder, cat, setLib, update, fretboa
       {tab && (
         <>
           <h2 className="ws-fold">
+            <button onClick={() => setPartsOpen((o) => !o)} aria-expanded={partsOpen}>{partsOpen ? '▾' : '▸'} {lang === 'fr' ? 'Parties (tous les musiciens)' : 'Parts (every musician)'}</button>
+          </h2>
+          {partsOpen && (
+            <Suspense fallback={<p className="ws-dim">{t.loading}</p>}>
+              <PartsView lang={lang} folder={folder} tab={tab} clock={clock} sources={cat?.base ? [cat.base] : []} />
+            </Suspense>
+          )}
+        </>
+      )}
+      {tab && (
+        <>
+          <h2 className="ws-fold">
             <button onClick={() => setPracticeOpen((o) => !o)} aria-expanded={practiceOpen}>{practiceOpen ? '▾' : '▸'} {t.practice}</button>
           </h2>
           {practiceOpen && (
@@ -155,7 +170,7 @@ export function TrackScreen({ t, lang, lib, folder, cat, setLib, update, fretboa
       </h2>
       {strudelOpen && (
         <Suspense fallback={<p className="ws-dim">{t.loading}</p>}>
-          <StrudelSection t={t} folder={folder} track={track} code={lib.patches[folder]} original={lib.originals[folder]} update={update} onClock={onClock} />
+          <StrudelSection t={t} lang={lang === 'fr' ? 'fr' : 'en'} folder={folder} track={track} code={lib.patches[folder]} original={lib.originals[folder]} update={update} onClock={onClock} />
         </Suspense>
       )}
       <h2 className="ws-fold">

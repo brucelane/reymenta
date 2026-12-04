@@ -333,6 +333,13 @@ const LIBRARY_DIR = defaultLibraryDir(here);
 const http = createServer((req, res) => {
   // the public library for the Workshop (read only, any origin): src/server/library.ts
   if (handleLibrary(LIBRARY_DIR, req, res)) return;
+  // where the song is, for the Workshop's tabs (2026-12-03): read only, any origin, no room to join (a phone in the
+  // Workshop isn't an audience member); the same {t:"clock"} the Show's tab view gets, or null when nothing plays
+  if (req.url === '/api/tabclock') {
+    res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(tabFollow.clock() ?? null));
+    return;
+  }
   // the online Jam's address (2026-11-26): the SWA's function run here, for pnpm dev and the LAN page
   if (handleJamJoin(req, res, setting('PUBSUB_CONNECTION_STRING'))) return;
   // admin (Show-Access.ps1): this PC only, with TSWebsocketServer's token when it has one

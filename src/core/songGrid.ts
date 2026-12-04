@@ -37,6 +37,9 @@ export interface AlsSong {
   /** the set's time signatures (2026-11-25, alsImport readMeters): from each beat, bars of that many beats (3 = 3/4),
    *  until the next change; absent = 4/4 throughout */
   meters?: { beat: number; beats: number }[];
+  /** the Strudel instrument named after a track (2026-12-03, the user's convention "tabbd (OberheimDMX)"): the drum
+   *  machine of a drum track, the sound of a melodic one; wins over the Strudel pane's options */
+  trackSounds?: Record<string, string>;
 }
 
 /** Where the played file sits in the arrangement, in beats: its own clip, else the first clip
@@ -360,18 +363,22 @@ export interface TabData {
 /** Strudel sound per drum track name ("tabtoms": several sounds, see tomSound). */
 export const DRUM_TRACKS: Record<string, string> = {
   tabbd: "bd", tabsn: "sd", tabchh: "hh", tabohh: "oh", tabcrash: "cr", tabride: "rd", tabtoms: "mt",
+  // the hand percussion (2026-12-03): tambourine, cowbell, shaker, each its own track (and drum machine)
+  tabtb: "tb", tabcb: "cb", tabsh: "sh",
 };
 /** "tabtoms" (2026-10-19): the toms by pitch within the track, whatever keys the notes use:
  * the lowest note is "lt", the highest "ht", any other "mt" (one pitch only: "mt"). */
-const tomSound = (notes: AlsNote[]): ((n: AlsNote) => string) => {
+export const tomSound = (notes: AlsNote[]): ((n: AlsNote) => string) => {
   const keys = Array.from(new Set(notes.map((n) => n.key))).sort((a, b) => a - b);
   const lo = keys[0], hi = keys[keys.length - 1];
   return (n) => (lo === hi ? "mt" : n.key === lo ? "lt" : n.key === hi ? "ht" : "mt");
 };
 /** General MIDI drum keys, for a combined "tabdrums" track. */
-const GM_DRUMS: Record<number, string> = {
+export const GM_DRUMS: Record<number, string> = {
   35: "bd", 36: "bd", 37: "rim", 38: "sd", 39: "cp", 40: "sd", 41: "lt", 42: "hh", 43: "lt", 44: "hh",
   45: "mt", 46: "oh", 47: "mt", 48: "ht", 49: "cr", 50: "ht", 51: "rd", 52: "cr", 53: "rd", 55: "cr", 57: "cr", 59: "rd",
+  // the hand percussion (2026-12-03: the drum tab, the BL songs' tambourine, cowbell, shaker)
+  54: "tb", 56: "cb", 69: "sh", 70: "sh",
 };
 
 interface Ev { step: number; len: number; token: string }
@@ -552,30 +559,38 @@ export function buildStrudel(song: AlsSong, bars: Bar[], options: StrudelOptions
     if (notes?.length)
       parts.push({ name, code: `note(${arrangePart(bars, toEvs(notes, (n) => noteName(n.key)), false)})${voice(sound)}${fx}` });
   };
-  if (o.bass) melodic("bass", song.tracks.tabbass, o.bassSound, distort(o.bassDistort));
+  // the track's own instrument when its name gives one ("tabbass (supersaw)", 2026-12-03)
+  const named = (track: string, fallback: string) => song.trackSounds?.[track] || fallback;
+  if (o.bass) melodic("bass", song.tracks.tabbass, named("tabbass", o.bassSound), distort(o.bassDistort));
 
   if (o.drums) {
+    // one part per sound and drum machine: each drum track may name its own machine ("tabbd (OberheimDMX)")
     const drumEvs: Record<string, Ev[]> = {};
+    const at = (sound: string, bank: string) => (drumEvs[`${sound}|${bank}`] ??= []);
     for (const [track, sound] of Object.entries(DRUM_TRACKS)) {
       const notes = song.tracks[track];
       if (!notes?.length) continue;
+      const bank = named(track, o.drumBank);
       if (track === "tabtoms") {
         const pick = tomSound(notes);
-        for (const n of notes) (drumEvs[pick(n)] ??= []).push(...toEvs([n], pick));
-      } else (drumEvs[sound] ??= []).push(...toEvs(notes, () => sound));
+        for (const n of notes) at(pick(n), bank).push(...toEvs([n], pick));
+      } else at(sound, bank).push(...toEvs(notes, () => sound));
     }
     for (const n of song.tracks.tabdrums ?? []) {
       const sound = GM_DRUMS[n.key] ?? "perc";
-      (drumEvs[sound] ??= []).push(...toEvs([n], () => sound));
+      at(sound, named("tabdrums", o.drumBank)).push(...toEvs([n], () => sound));
     }
-    for (const [sound, evs] of Object.entries(drumEvs)) {
+    for (const [k, evs] of Object.entries(drumEvs)) {
+      const [sound, bank] = k.split("|");
       evs.sort((a, b) => a.step - b.step);
-      parts.push({ name: sound, code: `s(${arrangePart(bars, evs, true)}).bank("${soundName(o.drumBank)}")` });
+      parts.push({ name: sound, code: `s(${arrangePart(bars, evs, true)}).bank("${soundName(bank)}")` });
     }
   }
-  if (o.synth) melodic("synth", song.tracks.tabsynth, o.synthSound, ".lpf(1500)");
-  if (o.gtr) melodic("gtr", song.tracks.tabgtr, o.gtrSound, distort(o.gtrDistort));
-  if (o.organ) melodic("organ", song.tracks.taborgan, o.organSound, "");
+  if (o.synth) melodic("synth", song.tracks.tabsynth, named("tabsynth", o.synthSound), ".lpf(1500)");
+  if (o.gtr) melodic("gtr", song.tracks.tabgtr, named("tabgtr", o.gtrSound), distort(o.gtrDistort));
+  // the second guitar (2026-12-03): the guitar's sound unless its track names one
+  if (o.gtr) melodic("gtr2", song.tracks.tabgtr2, named("tabgtr2", o.gtrSound), distort(o.gtrDistort));
+  if (o.organ) melodic("organ", song.tracks.taborgan, named("taborgan", o.organSound), "");
 
   const header = [
     // one comment line: a file name with a line break must not end the comment and add code

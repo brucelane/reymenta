@@ -6,6 +6,7 @@
 
 /** Patches shorter than this loop as before (a sketch, a groove): only full tracks stop. */
 export const FULL_TRACK_SECONDS = 120;
+export const MIN_SONG_BARS = 16;
 
 // string literals and comments blanked (same length), so a "[48, 52]" chord or a commented-out
 // arrange() can't count
@@ -108,7 +109,8 @@ export function fullTrackEnd(code: string, fallbackCpm: number): { cycles: numbe
   const cpm = patchCpm(code) ?? fallbackCpm;
   if (!(cpm > 0)) return null;
   const seconds = (cycles / cpm) * 60;
-  return seconds >= FULL_TRACK_SECONDS ? { cycles, seconds } : null;
+  // a song: 2 minutes or more, or (2026-12-03) an arrange() of 16 bars or more (the BL songs of 1:39-1:58 looped)
+  return seconds >= FULL_TRACK_SECONDS || cycles >= MIN_SONG_BARS ? { cycles, seconds } : null;
 }
 
 /**

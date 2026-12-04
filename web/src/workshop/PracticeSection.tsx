@@ -16,6 +16,7 @@ import { freqToMidi, keyName } from '../tuner/pitch';
 import type { Track } from './library';
 import { loopNotes, nowNext, position, practiceCode, Scorer, Stepper, type Parts, type PracticeOpts, type ScoreSummary } from './practice';
 import { ptexts } from './practiceTexts';
+import BassSoundRow from './BassSoundRow';
 import { audioState, cycle, engineState, playRaw, stop, subscribe, type EngineState } from './strudelEngine';
 import { editorBars, fretted, toTabMsg, type WTab } from './tabEdit';
 
@@ -270,6 +271,7 @@ export default function PracticeSection({ lang, folder, track, tab, code }: {
           })}
         </div>
       )}
+      {mode !== 'step' && <BassSoundRow lang={lang === 'fr' ? 'fr' : 'en'} />}
       {mode === 'listen' && <p className="ws-dim ws-small">{t.latencyHelp}</p>}
       {!code && mode !== 'step' && <p className="ws-dim ws-small">{t.noPatch}</p>}
       {code && parts !== 'all' && parts !== 'click' && mode !== 'step' && <p className="ws-dim ws-small">{t.noBassTag}</p>}
@@ -286,7 +288,12 @@ export default function PracticeSection({ lang, folder, track, tab, code }: {
       {msg && <p className="ws-msg">{msg}</p>}
       {(mode === 'listen' || mode === 'step') && <p className="ws-dim ws-small">{t.micNote}</p>}
 
-      {pos?.countdown !== undefined && <p className="ws-countdown">{t.countdown(pos.countdown)}</p>}
+      {/* kept in the layout while playing (hidden when not counting), so the count-in ending doesn't move the tab */}
+      {(busy || pos?.countdown !== undefined) && (
+        <p className="ws-countdown" style={{ visibility: pos?.countdown !== undefined ? 'visible' : 'hidden' }}>
+          {t.countdown(pos?.countdown ?? 0)}
+        </p>
+      )}
       <div className="ws-nownext">
         <NoteBox label={t.now} note={nowNote?.n} t={t} names={tuningNames} big />
         <NoteBox label={t.next} note={nextNote?.n} t={t} names={tuningNames} />
@@ -321,13 +328,11 @@ function NoteBox({ label, note, t, names, big }: { label: string; note?: TabNote
   return (
     <div className={`ws-notebox${big ? ' big' : ''}`}>
       <span className="ws-dim ws-small">{label}</span>
-      {note ? (
-        <>
-          <b>{note.fret}</b>
-          <span>{t.string(names[note.string] ?? String(note.string + 1))} · {t.fret(note.fret)}</span>
-          {note.finger > 0 && <span className="ws-dim ws-small">{t.finger(note.finger)}</span>}
-        </>
-      ) : <b>–</b>}
+      {/* always the same three lines (blank when there's no note): the box changing height moved the tab below it
+          up and down on every note/rest on a phone (2026-12-04) */}
+      <b>{note ? note.fret : '–'}</b>
+      <span>{note ? <>{t.string(names[note.string] ?? String(note.string + 1))} · {t.fret(note.fret)}</> : ' '}</span>
+      <span className="ws-dim ws-small">{note && note.finger > 0 ? t.finger(note.finger) : ' '}</span>
     </div>
   );
 }

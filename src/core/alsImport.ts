@@ -21,8 +21,13 @@ const num = (el: Element | null | undefined, ...names: string[]): number =>
 /** "1 tabbass" -> "tabbass" (Live prefixes track names with their number). */
 const trackKey = (name: string) => {
   const m = name.toLowerCase().match(/tab[a-z0-9]*/);
-  return m ? m[0] : "";
+  // the user's spellings (2026-12-03): "tabsd" for the snare, "tabhh" for the closed hi-hat
+  const ALIAS: Record<string, string> = { tabsd: "tabsn", tabhh: "tabchh" };
+  return m ? ALIAS[m[0]] ?? m[0] : "";
 };
+/** "tabdrums (XdrumLM8953)" -> "XdrumLM8953": the Strudel instrument named after the track (2026-12-03, the user's
+ *  convention): a drum machine (bank) for drum tracks, a sound for the others; "" when none */
+const trackSound = (name: string) => /tab[a-z0-9]*\s*\(([^)]+)\)/i.exec(name)?.[1].trim() ?? "";
 
 async function gunzip(data: ArrayBuffer): Promise<string> {
   const bytes = new Uint8Array(data);
@@ -87,6 +92,8 @@ export async function parseAls(data: ArrayBuffer, source: string): Promise<AlsSo
     .sort((a, b) => a.beat - b.beat);
 
   const tracks: Record<string, AlsNote[]> = {};
+
+  const trackSounds: Record<string, string> = {}; // "tabbd (OberheimDMX)": the bank
   const clipStarts: number[] = [];
   let audioFile = "";
   let audioStart = 0;
@@ -115,6 +122,8 @@ export async function parseAls(data: ArrayBuffer, source: string): Promise<AlsSo
     if (tr.tagName !== "MidiTrack") continue;
     const key = trackKey(name);
     if (!key) continue;
+    const named = trackSound(name);
+    if (named) trackSounds[key] = named;
     const notes: AlsNote[] = tracks[key] ?? [];
     for (const c of Array.from(events?.children ?? [])) {
       if (c.tagName !== "MidiClip" || val(c, "Disabled") === "true") continue;
@@ -147,5 +156,8 @@ export async function parseAls(data: ArrayBuffer, source: string): Promise<AlsSo
     tracks[key] = notes;
   }
   if (!Object.keys(tracks).length) throw new Error('No MIDI track named "tab..." in this set');
-  return { source, tempo, locators, tracks, clipStarts, audioFile, audioStart, audioClips, ...(meters ? { meters } : {}) };
+  return {
+    source, tempo, locators, tracks, clipStarts, audioFile, audioStart, audioClips, ...(meters ? { meters } : {}),
+    ...(Object.keys(trackSounds).length ? { trackSounds } : {}),
+  };
 }

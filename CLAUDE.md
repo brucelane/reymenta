@@ -405,3 +405,38 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
 - 2026-12-01 (6.12.1.1): `join-qr.mjs` says "Pane too narrow for the QR" (with the URL) when its terminal is narrower than the code, instead of wrapped lines. Start-Dev.ps1 now goes back to the top pane with `focus-pane -t 0` before splitting the QR off (`move-focus up` did nothing at launch: the QR ended up as a sliver at the bottom right).
 
 - 2026-12-01 (6.12.1.2): **brucelane.fr replaces videodromm.com** (`../hosting.md`): the page, the app (native base URL), the online Jam link, show-qr, texts, the FRAUG page (`live.brucelane.fr/fraug/`) and the Workshop's strudel-flow default (`https://flow.brucelane.fr/`) use the new names; `/api/join` and `/api/jamjoin` accept both `live.` origins and the Jam accepts strudel-flow from both, until videodromm.com goes (2027). `web/public/qr.png` and `assets/images/reymenta-qr.png` regenerated for https://live.brucelane.fr. `pnpm sync-core` (WebApp's octave override). Tests 102/102. **Needs a new Android build** for the app to use live.brucelane.fr.
+- 2026-12-04 (6.12.4.1): **every musician's part in the Workshop** (the WebApp's Track pane tabs, the user's choices: the
+  Workshop only, both playhead sources, landscape with the switches in a menu). `pnpm sync-core` now also copies
+  `tabFold.ts`, `drumTab.ts`, `guitarTab.ts` (`CORE_FILES`). `web/src/workshop/PartsView.tsx` (lazy, 5.9 KB gzip), a
+  "Parts (every musician)" section of a track: a menu Bass | Drums | Guitar 1 | Guitar 2 | Keys 1 | Keys 2 (whichever
+  the tab's `song.tracks` has; the choice kept per track), a guitar tuning (standard / drop D), repeats folded ×N with
+  the two levels, 4 bars a row in landscape, 2 in portrait; one lane renderer for all (bass strings with frets in the
+  finger colours, drum lines with x/o, ghosts, accents, guitar strings, the keys' piano roll). Playhead: the
+  Workshop's Strudel (`onClock`) while it plays, else the PC's song: new **`GET /api/tabclock`** on the audience server
+  (`main.ts`: read only, any origin, the `{t:"clock"}` the Show's tab view gets, or null; no room to join), polled
+  every second from the library source when it's the audience server (proxied by Vite in dev), used when it plays
+  this folder ("● following the PC's song"). Rendered in Node with Pawn Shop Psalm's tab: every part draws, folded,
+  the verse's ×3 block shown. Tests 102/102, `tsc` clean, build ok. Debug APK built and installed on the phone (same day, `pnpm deploy:android`, R9WT10B7WAM); not
+  looked at on it yet. **Note:** the public library holds only `assets/public/tracks.json`'s folders (Ambivalence, Namaste: no BL
+  songs, the user's choice of 2026-11-19), so the BL songs' parts aren't reachable from the Workshop until listed there. Since 2026-12-04 `tracks.json` also
+  takes `"setlists": ["bb", ...]` (`live/build-public-library.mjs`: all the songs of `assets/<name>.json`), empty for
+  now: the user picks the songs or setlists later.
+- 2026-12-04 (6.12.4.2): the online Jam refused with "Vérification anti-robot refusée", in the app and on
+  live.brucelane.fr. (1) The app's page is `http://localhost`, a hostname Turnstile refuses: in the app, "Enter room"
+  now opens `https://live.brucelane.fr/?jam=online&room=<code>` in the phone's browser (`OnlineJam.tsx`, with a line
+  saying so); APK installed. (2) The site: the Turnstile widget (key `0x4AAAAAAGEqbP…`) was made for
+  live.videodromm.com; since the move to live.brucelane.fr its hostname must be added in Cloudflare (Turnstile >
+  widget > Hostnames: `brucelane.fr`), no deploy needed. Left to the user.
+- 2026-12-04 (6.12.4.3): Practice (bass tab on the phone): the "Maintenant / Ensuite" boxes had 3 lines with a note and
+  1 without, so the tab below jumped up and down on every note/rest. `NoteBox` now always renders its three lines (a
+  non-breaking space when empty, one line each, no wrap) and the count-in line keeps its place (hidden) while playing.
+  Tests 102/102, APK installed; not looked at on the phone yet.
+- 2026-12-04 (6.12.4.4): **bass sound + small speaker** in the Workshop's player (asked: Namaste's bass inaudible on a
+  phone, only the drums: its sine/FM bass sits at 82-98 Hz, below what a phone speaker plays). `strudelEngine.ts`
+  `setBassSound()` / `bassSound()` (kept in localStorage `ws:bassSound`): every event tagged `.color("bass")` gets the
+  chosen voice (the patch's own, Synth = saw + resonant low-pass + filter envelope, Acid, Square, Reese; the patch's
+  sound keys dropped first) with cutoff/resonance, and "small speaker" = an octave up + drive (at least 1.6). Done by
+  appending `.withValue(globalThis.__wsBass)` to what's evaluated (only when a setting is on), re-evaluated at once
+  while playing; the patch text, tab and exports are unchanged (queryHaps doesn't use it). `BassSoundRow.tsx` in the
+  Strudel section and Practice (not in step mode). Checked in Node on Namaste's patch: bass e2 -> 52 with the saw and
+  filter, drums untouched. Tests 102/102, build ok, APK installed; live.brucelane.fr gets it on the next push to main.

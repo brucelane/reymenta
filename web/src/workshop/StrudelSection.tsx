@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import BassSoundRow from './BassSoundRow';
 import { javascript } from '@codemirror/lang-javascript';
 import { EditorState } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -26,8 +27,8 @@ export function useEngine(): EngineState {
   return s;
 }
 
-export default function StrudelSection({ t, folder, track, code, original, update, onClock }: {
-  t: WTexts; folder: string; track: Track; code?: string; original?: string;
+export default function StrudelSection({ t, lang, folder, track, code, original, update, onClock }: {
+  t: WTexts; lang: 'fr' | 'en'; folder: string; track: Track; code?: string; original?: string;
   update: (f: (l: Library) => Library) => void; onClock: (c: ClockAt | undefined) => void;
 }) {
   const engine = useEngine();
@@ -136,6 +137,7 @@ export default function StrudelSection({ t, folder, track, code, original, updat
         <button onClick={() => stop()} disabled={!mine}>{t.stop}</button>
         <span className="ws-barcount">{t.bars(shown, total ? Math.ceil(total) : null)}</span>
       </div>
+      <BassSoundRow lang={lang} />
       {busy && <p className="ws-dim ws-small">{t.engineLoading}</p>}
       {untrusted && <p className="ws-dim ws-small">{t.patchNotRun}</p>}
       {total !== null && total > 1 && (
