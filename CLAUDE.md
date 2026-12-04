@@ -440,3 +440,7 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   while playing; the patch text, tab and exports are unchanged (queryHaps doesn't use it). `BassSoundRow.tsx` in the
   Strudel section and Practice (not in step mode). Checked in Node on Namaste's patch: bass e2 -> 52 with the saw and
   filter, drums untouched. Tests 102/102, build ok, APK installed; live.brucelane.fr gets it on the next push to main.
+- 2026-12-04 (6.12.4.5): the user still heard **no bass on the phone** (Namaste): the Workshop player's default bass is now
+  **Synth** (saw + resonant low-pass, cutoff 900, resonance 8), and the **small speaker** starts on for a touch screen
+  (`(pointer: coarse)`); new storage key `ws:bassSound:v2`, so a setting saved before gets the new default once. Tests
+  102/102. APK installed the same day: **the user hears the bass now** on the phone. live.brucelane.fr after the next push.

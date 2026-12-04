@@ -115,9 +115,12 @@ export const VOICE_FILTER: Record<Exclude<BassVoice, 'patch'>, { cutoff: number;
 const SOUND_KEYS = ['s', 'n', 'bank', 'fmi', 'fmh', 'fmdecay', 'fmsustain', 'fmenv', 'fmattack', 'fmrelease', 'fmwave', 'detune', 'unison', 'spread',
   'cutoff', 'resonance', 'lpenv', 'lpattack', 'lpdecay', 'lpsustain', 'lprelease', 'hcutoff', 'hresonance', 'distort', 'distortvol', 'pw', 'pwrate', 'pwsweep',
   'attack', 'decay', 'sustain', 'release', 'vib', 'vibmod', 'shape', 'crush', 'coarse'];
-const BASS_KEY = 'ws:bassSound';
+// v2 (2026-12-04): the default is now the Synth voice, and the small speaker on a touch screen (the user still heard no
+// bass on the phone with the song's own sine bass); a new key, so a setting saved before gets the new default once
+const BASS_KEY = 'ws:bassSound:v2';
 function loadBass(): BassSound {
-  const d: BassSound = { voice: 'patch', small: false, cutoff: 900, resonance: 8 };
+  const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  const d: BassSound = { voice: 'synth', small: touch, cutoff: 900, resonance: 8 };
   try { return { ...d, ...JSON.parse(localStorage.getItem(BASS_KEY) ?? '{}') }; } catch { return d; }
 }
 let bass = loadBass();
