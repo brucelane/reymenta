@@ -444,3 +444,29 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   **Synth** (saw + resonant low-pass, cutoff 900, resonance 8), and the **small speaker** starts on for a touch screen
   (`(pointer: coarse)`); new storage key `ws:bassSound:v2`, so a setting saved before gets the new default once. Tests
   102/102. APK installed the same day: **the user hears the bass now** on the phone. live.brucelane.fr after the next push.
+- 2026-12-05 (6.12.5.1): **from the WebApp** (the user's picks; no mix sliders here):
+  - **The mix line**: patches saved from the WebApp can carry `mix({ bass: 0.8 }, { mute: ['gtr'] })` above their last
+    `stack(`. `pnpm sync-core` now also copies `strudelMixCode.ts` (split out of the WebApp's strudelMix.ts the same
+    day, no store). `strudelEngine.ts`: `mix` is a no-op on globalThis (the line would otherwise stop the patch), and a
+    patch with a line plays at its levels (`withMix`: the stack renamed `mixSt(`, same length, each part's postgain x its
+    level, mute/solo). `test/mixline.test.ts`: the line through Strudel's transpiler in Node, bd muted 0, bass 0.8.
+  - **Parts view**: tap a bar = play the track's patch from there (or seek while it plays); **Loop** list of the tab's
+    sections (engine `setLoopSection`: Strudel `ribbon()`, `cycle()` maps back to the song's bar, the bars looping
+    tinted); **Size** (auto / 3 / 2 / 1 bars a row, `ws:partsSize`); the playhead follows the engine even with the
+    Strudel section closed (polled 4 times a second).
+  - **Play through** on a setlist screen (`playThrough.ts`, module state: goes on across screens): the entries with a
+    patch in my library, one after the other; the engine's new `ended` flag (a full track reaching its end, not a Stop)
+    starts the next; **Random** (each once, then a new round, `ws:ptRandom`), Next, Stop, a ▶ per entry to start there;
+    a patch that fails to evaluate is skipped; a Stop anywhere or another owner (practice, drums) ends it. Patches that
+    loop forever never end (Next).
+  - Tests 103/103, tsc clean. Not tried on the phone by hand.
+- 2026-12-05 (6.12.5.2): the user on the Android app: **"an1xVoice is not defined"** (the public library's
+  amenfurnace is an older hardware version of its patch: `an1xVoice()`, `.srvmidi()`). `strudelEngine.ts`: do-nothing
+  `an1xVoice`, `sh4dVoice`, their `...Forget`, `trackSamples` on globalThis, `.srvmidi()` / `.vis()` on Pattern: those
+  parts play on the phone's own sound (`test/hardwarepatch.test.ts` evaluates that patch). The public copy is stale:
+  `live/build-public-library.mjs` would refresh it from the folder's current (plain) patch. Asked the same day:
+  **a ▶ at the top of a track** (`SongBar.tsx`, sticky: the whole song from bar 1, ■, the bar) **with M / S per
+  instrument** (the parts of the patch's last stack; no sliders). The engine now runs every patch's last stack through
+  `mixSt` (not only with a mix line): the gain is read when the notes are queried (mix line levels/mutes + the live
+  Mute/Solo, a live solo replacing the line's), so a tap acts at once; the practice pattern (`playRaw`) isn't mixed.
+  The song bar loads the Strudel chunk with a track that has a patch, and feeds the bass tab's clock while it plays.

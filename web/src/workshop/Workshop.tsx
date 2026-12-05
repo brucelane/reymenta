@@ -21,6 +21,14 @@ import { TrackScreen } from './TrackScreen';
 import type { AlsMidiTrack } from './alsTab';
 import { keyName as alsKeyName } from '../tuner/pitch';
 import './workshop.css';
+import { next, onPlayThrough, playThroughState, startPlayThrough, stopPlayThrough, type PlayItem, type PlayThroughState } from './playThrough';
+
+/** the setlist playing through (playThrough.ts), followed by a screen */
+function usePlayThrough(): PlayThroughState {
+  const [s, setS] = useState(playThroughState);
+  useEffect(() => onPlayThrough(setS), []);
+  return s;
+}
 
 // hydra-synth and its editor: only when a sketch opens (step 5)
 const HydraSection = lazy(() => import('./HydraSection'));
@@ -286,14 +294,49 @@ function SetlistScreen({ t, lib, cat, setlist, pub, update, openFolder, copy, re
   const [renaming, setRenaming] = useState(false);
   const known = (folder: string) => lib.tracks.some((x) => x.folder === folder) || !!cat?.tracks.some((x) => x.folder === folder);
   const add = (title: string, folder: string) => { update((l) => addToSetlist(l, setlist.name, { title, folder })); setAdding(false); };
+  // play through (2026-12-05, the WebApp's Setlist "Play through"): the entries that have a Strudel patch in my library
+  const playable: PlayItem[] = setlist.tracks.flatMap((r) => (lib.patches[r.folder] ? [{ folder: r.folder, title: r.title, code: lib.patches[r.folder] }] : []));
+  const pt = usePlayThrough();
+  const [random, setRandom] = useState(() => { try { return localStorage.getItem('ws:ptRandom') === '1'; } catch { return false; } });
+  // the engine loaded ahead (lazy chunk), so the first tap can start the audio inside the click
+  const engRef = useRef<typeof import('./strudelEngine') | null>(null);
+  useEffect(() => {
+    if (!playable.length) return;
+    let alive = true;
+    void import('./strudelEngine').then((m) => { if (alive) engRef.current = m; });
+    return () => { alive = false; };
+  }, [playable.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const playing = pt.on && pt.setlist === setlist.name;
+  const startAt = (folder?: string) => {
+    if (!engRef.current) return;
+    const start = Math.max(0, folder ? playable.findIndex((p) => p.folder === folder) : 0);
+    void startPlayThrough(engRef.current, setlist.name, playable, start, random);
+  };
   return (
     <section className="ws-list">
       <h2>{setlist.title}{pub && <span className="ws-badge">{t.public}</span>}</h2>
+      {setlist.tracks.length > 0 && (
+        <div className="ws-playthrough">
+          {playable.length ? <>
+            {playing
+              ? <><button onClick={() => void next()}>{t.nextSong}</button><button onClick={() => stopPlayThrough()}>{t.stopAll}</button></>
+              : <button onClick={() => startAt()}>{t.playThrough}</button>}
+            <label className="pv-check">
+              <input type="checkbox" checked={random} onChange={(e) => { setRandom(e.target.checked); try { localStorage.setItem('ws:ptRandom', e.target.checked ? '1' : '0'); } catch { /* blocked */ } }} /> {t.random}
+            </label>
+            {playing && <span className="pv-follow">{t.nowPlaying(pt.title, pt.index + 1, pt.total)}</span>}
+            {pt.error && <span className="pv-err">{pt.error}</span>}
+            <p className="ws-dim ws-small">{t.playThroughHint}</p>
+          </> : <p className="ws-dim ws-small">{t.noPatches}</p>}
+        </div>
+      )}
       {setlist.tracks.length ? setlist.tracks.map((r, i) => (
-        <div key={`${i}-${r.folder}`} className="ws-entry">
+        <div key={`${i}-${r.folder}`} className={`ws-entry${playing && pt.folder === r.folder ? ' ws-playing' : ''}`}>
           <button className="ws-row" onClick={() => openFolder(r.folder, r.title)}>
             <span>{i + 1}. {r.title}</span>{!known(r.folder) && <span className="ws-dim ws-small">{t.missing}</span>}
+            {!lib.patches[r.folder] && known(r.folder) && <span className="ws-dim ws-small">{t.noPatch}</span>}
           </button>
+          {lib.patches[r.folder] && <button onClick={() => startAt(r.folder)} aria-label={`${t.playThrough}: ${r.title}`}>▶</button>}
           {!pub && <span className="ws-tools">
             <button onClick={() => update((l) => moveInSetlist(l, setlist.name, i, -1))} disabled={i === 0} aria-label={t.up}>↑</button>
             <button onClick={() => update((l) => moveInSetlist(l, setlist.name, i, 1))} disabled={i === setlist.tracks.length - 1} aria-label={t.down}>↓</button>

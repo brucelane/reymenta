@@ -501,6 +501,17 @@ export interface StrudelOptions {
   /** Strudel distort value ("amount:postgain") for the bass and the guitar; "" = clean */
   bassDistort: string;
   gtrDistort: string;
+  /** the sound keys picked by hand (2026-12-05): those win over the sound a set names in its track ("tabbass
+   * (triangle)"), which otherwise wins (absent = none picked) */
+  chosen?: string[];
+}
+/** the set track whose name may carry each sound key's sound */
+export const SOUND_TRACK: Record<string, string> = { bassSound: "tabbass", drumBank: "tabdrums", synthSound: "tabsynth", gtrSound: "tabgtr", organSound: "taborgan" };
+/** the sound a part plays: picked by hand, else the set's (its track name), else the option */
+export function effectiveSound(song: { trackSounds?: Record<string, string> } | null | undefined, o: Partial<StrudelOptions>, key: keyof typeof SOUND_TRACK | string, track = SOUND_TRACK[key]): string {
+  const opt = ((o as Record<string, unknown>)[key] as string | undefined) ?? ((DEFAULT_STRUDEL as unknown as Record<string, string>)[key] ?? "");
+  if (o.chosen?.includes(key)) return opt;
+  return song?.trackSounds?.[track] || opt;
 }
 export const DEFAULT_STRUDEL: StrudelOptions = {
   bass: true, drums: true, synth: true, gtr: true, organ: true,
@@ -532,9 +543,15 @@ export function retuneBassInCode(code: string, change: { bassSound?: string; bas
   const lines = code.split("\n");
   const i = lines.findIndex((l) => l.includes('.color("bass")') && !l.trimStart().startsWith("//"));
   if (i < 0) return undefined;
-  let line = lines[i];
+  // the bass chain may span lines (2026-12-05: `.s("pulse")...` on the line above `.color("bass")...`, the bb* songs):
+  // take the lines continuing it (starting with ".") above and below the tagged one
+  let first = i;
+  while (first > 0 && lines[first].trimStart().startsWith(".") && !lines[first - 1].trimStart().startsWith("//")) first--;
+  let last = i;
+  while (last + 1 < lines.length && lines[last + 1].trimStart().startsWith(".")) last++;
+  let line = lines.slice(first, last + 1).join("\n");
   if (change.bassSound !== undefined) {
-    const re = /\.(?:s|sound)\("[^"]*"\)[^\n]*?\.color\("bass"\)/;
+    const re = /\.(?:s|sound)\("[^"]*"\)[\s\S]*?\.color\("bass"\)/;
     if (!re.test(line)) return undefined;
     const v = voice(change.bassSound);
     line = line.replace(re, v.endsWith('.color("bass")') ? v : `${v}.color("bass")`);
@@ -544,7 +561,7 @@ export function retuneBassInCode(code: string, change: { bassSound?: string; bas
     if (/\.distort\("[^"]*"\)/.test(line)) line = line.replace(/\.distort\("[^"]*"\)/, d);
     else if (d) line = line.replace('.color("bass")', `.color("bass")${d}`);
   }
-  lines[i] = line;
+  lines.splice(first, last - first + 1, line);
   return lines.join("\n");
 }
 
@@ -560,8 +577,9 @@ export function buildStrudel(song: AlsSong, bars: Bar[], options: StrudelOptions
       parts.push({ name, code: `note(${arrangePart(bars, toEvs(notes, (n) => noteName(n.key)), false)})${voice(sound)}${fx}` });
   };
   // the track's own instrument when its name gives one ("tabbass (supersaw)", 2026-12-03)
-  const named = (track: string, fallback: string) => song.trackSounds?.[track] || fallback;
-  if (o.bass) melodic("bass", song.tracks.tabbass, named("tabbass", o.bassSound), distort(o.bassDistort));
+  // the set's sound for a track (its name, "tabbass (triangle)") unless that sound was picked by hand (o.chosen)
+  const named = (track: string, fallback: string, key?: string) => (key && o.chosen?.includes(key) ? fallback : song.trackSounds?.[track] || fallback);
+  if (o.bass) melodic("bass", song.tracks.tabbass, named("tabbass", o.bassSound, "bassSound"), distort(o.bassDistort));
 
   if (o.drums) {
     // one part per sound and drum machine: each drum track may name its own machine ("tabbd (OberheimDMX)")
@@ -570,7 +588,7 @@ export function buildStrudel(song: AlsSong, bars: Bar[], options: StrudelOptions
     for (const [track, sound] of Object.entries(DRUM_TRACKS)) {
       const notes = song.tracks[track];
       if (!notes?.length) continue;
-      const bank = named(track, o.drumBank);
+      const bank = named(track, o.drumBank, "drumBank");
       if (track === "tabtoms") {
         const pick = tomSound(notes);
         for (const n of notes) at(pick(n), bank).push(...toEvs([n], pick));
@@ -578,7 +596,7 @@ export function buildStrudel(song: AlsSong, bars: Bar[], options: StrudelOptions
     }
     for (const n of song.tracks.tabdrums ?? []) {
       const sound = GM_DRUMS[n.key] ?? "perc";
-      at(sound, named("tabdrums", o.drumBank)).push(...toEvs([n], () => sound));
+      at(sound, named("tabdrums", o.drumBank, "drumBank")).push(...toEvs([n], () => sound));
     }
     for (const [k, evs] of Object.entries(drumEvs)) {
       const [sound, bank] = k.split("|");
@@ -586,11 +604,11 @@ export function buildStrudel(song: AlsSong, bars: Bar[], options: StrudelOptions
       parts.push({ name: sound, code: `s(${arrangePart(bars, evs, true)}).bank("${soundName(bank)}")` });
     }
   }
-  if (o.synth) melodic("synth", song.tracks.tabsynth, named("tabsynth", o.synthSound), ".lpf(1500)");
-  if (o.gtr) melodic("gtr", song.tracks.tabgtr, named("tabgtr", o.gtrSound), distort(o.gtrDistort));
+  if (o.synth) melodic("synth", song.tracks.tabsynth, named("tabsynth", o.synthSound, "synthSound"), ".lpf(1500)");
+  if (o.gtr) melodic("gtr", song.tracks.tabgtr, named("tabgtr", o.gtrSound, "gtrSound"), distort(o.gtrDistort));
   // the second guitar (2026-12-03): the guitar's sound unless its track names one
-  if (o.gtr) melodic("gtr2", song.tracks.tabgtr2, named("tabgtr2", o.gtrSound), distort(o.gtrDistort));
-  if (o.organ) melodic("organ", song.tracks.taborgan, named("taborgan", o.organSound), "");
+  if (o.gtr) melodic("gtr2", song.tracks.tabgtr2, named("tabgtr2", o.gtrSound, "gtrSound"), distort(o.gtrDistort));
+  if (o.organ) melodic("organ", song.tracks.taborgan, named("taborgan", o.organSound, "organSound"), "");
 
   const header = [
     // one comment line: a file name with a line break must not end the comment and add code

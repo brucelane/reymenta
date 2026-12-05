@@ -192,3 +192,22 @@
 .pv-block { fill: #6fa8ff; opacity: 0.85; }
 .pv-blocktext { fill: #0b1a33; font-size: 7px; font-family: monospace; }
 .pv-playhead { stroke: #ff5050; stroke-width: 2; }
+/* Parts: tap a bar, the section looping, hints (2026-12-05) */
+.pv-tap { cursor: pointer; }
+.pv-loop { fill: #14262c; }
+.pv-hint { color: #888; font-size: 12px; margin: 2px 0; }
+.pv-err { color: #ff8a8a; font-size: 12px; margin: 2px 0; }
+/* setlist play through (2026-12-05) */
+.ws-playthrough { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.ws-playthrough p { flex-basis: 100%; margin: 0; }
+.ws-entry.ws-playing .ws-row { outline: 1px solid #4dff9a; }
+/* the song bar at the top of a track: play the whole song, Mute / Solo per instrument (2026-12-05) */
+.ws-songbar { position: sticky; top: 0; z-index: 5; background: #111; padding: 6px 0; margin-bottom: 6px; border-bottom: 1px solid #333; }
+.ws-songbar-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ws-songbar-play { font-size: 16px; padding: 8px 14px; }
+.ws-songbar-parts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ws-part { display: inline-flex; align-items: center; gap: 3px; border: 1px solid #444; border-radius: 6px; padding: 2px 4px; }
+.ws-part.silent .ws-part-name { opacity: 0.4; text-decoration: line-through; }
+.ws-part-name { font-size: 13px; padding: 0 3px; }
+.ws-part button { min-width: 30px; min-height: 30px; padding: 0 6px; }
+.ws-part button.on { background: #2e7d32; border-color: #4caf50; color: #fff; }

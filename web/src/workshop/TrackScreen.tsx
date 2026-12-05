@@ -10,6 +10,8 @@ import { download } from './storage';
 import { TabEditor } from './TabEditor';
 import { editorBars, newTab, noteWarnings, setBeatsPerBar, setTempo, setTuning, toTabMsg, isTuning } from './tabEdit';
 import type { WTexts } from './texts';
+// ▶ the whole song + Mute / Solo per instrument, at the top (2026-12-05); its engine loads with a track that has a patch
+import { SongBar } from './SongBar';
 
 // Strudel and CodeMirror load only when one of these opens (step 4)
 const StrudelSection = lazy(() => import('./StrudelSection'));
@@ -66,6 +68,7 @@ export function TrackScreen({ t, lang, lib, folder, cat, setLib, update, fretboa
 
   return (
     <section className="ws-track">
+      <SongBar lang={lang} folder={folder} code={lib.patches[folder]} onClock={onClock} />
       <div className="ws-form">
         <label>{t.titlePh}<input value={track.title} maxLength={120} onChange={(e) => change({ title: e.target.value })} /></label>
         <label>{t.artist}
@@ -148,7 +151,7 @@ export function TrackScreen({ t, lang, lib, folder, cat, setLib, update, fretboa
           </h2>
           {partsOpen && (
             <Suspense fallback={<p className="ws-dim">{t.loading}</p>}>
-              <PartsView lang={lang} folder={folder} tab={tab} clock={clock} sources={cat?.base ? [cat.base] : []} />
+              <PartsView lang={lang} folder={folder} tab={tab} clock={clock} sources={cat?.base ? [cat.base] : []} code={lib.patches[folder]} />
             </Suspense>
           )}
         </>

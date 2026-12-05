@@ -8,10 +8,11 @@
 //   given 10 s, so Play never hangs; what failed is listed (loadIssues) and shown. No cache of our own: offline they
 //   play only if the browser kept them.
 // - 1 cycle = 1 bar; a start at bar n plays the pattern shifted with .early(n), the scheduler starting at 0.
-import { aliasBank, evaluate, getAudioContext, getTime, hush, initStrudel, noteToMidi, Hap, Pattern, samples, TimeSpan } from '@strudel/web/web.mjs';
+import { aliasBank, evaluate, getAudioContext, getTime, hush, initStrudel, noteToMidi, reify, stack, Hap, Pattern, samples, TimeSpan } from '@strudel/web/web.mjs';
 // @ts-expect-error plain JS copied from the WebApp (its bassist.d.mts isn't synced): installBassist(core): void
 import { installBassist } from '../../../src/core/bassist.mjs';
 import { fullTrackEnd, patchCpm } from '../../../src/core/strudelLength';
+import { EMPTY_MIX, applyMix, mixGainOf, readMixLine, type MixValues } from '../../../src/core/strudelMixCode';
 
 const GH = 'https://raw.githubusercontent.com/';
 const SOUND_LOAD_TIMEOUT_MS = 10000;
@@ -28,6 +29,8 @@ export interface EngineState {
   end: number | null;
   /** sound lists that didn't load */
   issues: string[];
+  /** the last stop came from a full track reaching its end (not a Stop): a setlist plays the next song */
+  ended: boolean;
 }
 
 let ready: Promise<unknown> | null = null;
@@ -35,7 +38,7 @@ let evalError: Error | null = null;
 let offset = 0;
 let lastCode = '';
 let endTimer: ReturnType<typeof setInterval> | null = null;
-let state: EngineState = { playing: false, owner: '', cps: 0.5, end: null, issues: [] };
+let state: EngineState = { playing: false, owner: '', cps: 0.5, end: null, issues: [], ended: false };
 const listeners = new Set<(s: EngineState) => void>();
 
 const set = (change: Partial<EngineState>) => {
@@ -150,17 +153,73 @@ const midiOf = (n: unknown): number | undefined => {
 const withBass = (code: string) => (bassChanged() ? `${code.replace(/;\s*$/, '')}\n.withValue(globalThis.__wsBass)` : code);
 /** what was last given to evaluate (before the bass), to play it again when the bass changes */
 let lastEval = '';
+/** whether lastEval went through the mix (practice code doesn't) */
+let lastMixed = true;
 /** Sets the bass sound; while playing, the pattern is evaluated again at once (the bar goes on). */
 export async function setBassSound(change: Partial<BassSound>): Promise<void> {
   bass = { ...bass, ...change };
   try { localStorage.setItem(BASS_KEY, JSON.stringify(bass)); } catch { /* blocked */ }
-  if (state.playing && lastEval) await evaluateOrThrow(lastEval);
+  if (state.playing && lastEval) await evaluateOrThrow(lastEval, lastMixed);
 }
 
-async function evaluateOrThrow(code: string): Promise<unknown> {
+// ---------- the patch's mix line (2026-12-05) ----------
+// The WebApp's mix sliders write a `mix({ bass: 0.8 }, { mute: ['gtr'] })` line above the patch's last stack(...),
+// saved with the track. Here no sliders (the user's choice): `mix` is a no-op so the line runs, and a patch carrying
+// one plays at its levels: its last `stack(` becomes `mixSt(` (same length: the note highlights keep their place),
+// which multiplies each part's postgain by its level. The names are set from here before evaluating.
+let mixNameList: string[] = [];
+let mixValues: MixValues = EMPTY_MIX;
+// Mute / Solo from the track screen (2026-12-05, the user: "buttons to Mute / Solo instruments", no sliders): read when
+// the notes are queried, so a tap acts at once, without evaluating again. A live solo replaces the line's solos.
+let liveMix: { muted: Record<string, boolean>; solo: Record<string, boolean> } = { muted: {}, solo: {} };
+export const liveMixState = () => liveMix;
+export function setLiveMix(m: { muted: Record<string, boolean>; solo: Record<string, boolean> }): void {
+  liveMix = m;
+}
+function gainNow(name: string): number {
+  const liveSolo = Object.values(liveMix.solo).some(Boolean);
+  return mixGainOf({ levels: mixValues.levels, muted: { ...mixValues.muted, ...liveMix.muted }, solo: liveSolo ? liveMix.solo : mixValues.solo }, name);
+}
+const g = globalThis as Record<string, unknown>;
+g.mix = () => undefined;
+g.mixSt = (...pats: unknown[]) => {
+  const names = mixNameList;
+  return stack(
+    ...pats.map((p, i) => reify(p).fmap((v: unknown) => {
+      if (!v || typeof v !== 'object') return v;
+      const value = v as Record<string, unknown>;
+      return { ...value, postgain: (typeof value.postgain === 'number' ? value.postgain : 1) * gainNow(names[i] ?? '') };
+    }))
+  );
+};
+/** the code going through the mix (its last line-starting stack: the mix line's levels, Mute / Solo); unchanged when
+ * it has no such stack */
+function withMix(code: string): string {
+  const mixed = applyMix(code);
+  if (!mixed) return code;
+  mixNameList = mixed.names;
+  mixValues = readMixLine(code);
+  return mixed.code;
+}
+
+// ---------- patches made for the hardware synths (2026-12-05) ----------
+// The WebApp's patches can set the AN1x / SH-4d voices and send parts to them (`an1xVoice()`, `sh4dVoice()`,
+// `.srvmidi(port)`, `.vis(slot)`); the phone reaches no synth: these do nothing, and those parts play on the phone's
+// own sound (the public library's amenfurnace said "an1xVoice is not defined").
+g.an1xVoice = async () => undefined;
+g.sh4dVoice = async () => undefined;
+g.an1xVoiceForget = () => undefined;
+g.sh4dVoiceForget = () => undefined;
+g.trackSamples = async () => undefined;
+for (const m of ['srvmidi', 'vis']) {
+  if (!(m in Pattern.prototype)) Pattern.prototype[m] = function (this: unknown) { return this; };
+}
+
+async function evaluateOrThrow(code: string, mixed = true): Promise<unknown> {
   evalError = null;
   lastEval = code;
-  const pattern = await evaluate(withBass(code));
+  lastMixed = mixed;
+  const pattern = await evaluate(withBass(mixed ? withMix(code) : code));
   if (evalError) {
     const err = evalError;
     evalError = null;
@@ -179,8 +238,29 @@ function watchEnd() {
   endTimer = null;
   if (state.end === null) return;
   endTimer = setInterval(() => {
-    if (state.playing && state.end !== null && cycle() >= state.end + RING_CYCLES) stop();
+    if (state.playing && state.end !== null && cycle() >= state.end + RING_CYCLES) stop(true);
   }, 200);
+}
+
+// ---------- a section looping (2026-12-05, the WebApp's Track pane loop) ----------
+// One section (bars [from, from + bars)) loops through Strudel's ribbon(): no restart at the seam. While it's on,
+// play() plays the ribbon from the scheduler's cycle 0, and cycle() maps back to the song's bar.
+let loopSec: { from: number; bars: number } | null = null;
+let ribboned = false;
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+/** the section looping (bars), null = the whole song */
+export const loopSection = () => loopSec;
+/** what play()/update() evaluate: the section's ribbon, or the song from `from` with its end */
+function composed(code: string, from: number, end: number | null): string {
+  if (loopSec) return `${code}\n.ribbon(${loopSec.from}, ${loopSec.bars})`;
+  return shifted(withEnd(code, end), from);
+}
+/** Loops one section (null: the whole song again). While the patch plays it restarts at the section's start
+ * (looping) or goes on from the bar it's at (back to the song). */
+export async function setLoopSection(sec: { from: number; bars: number } | null): Promise<void> {
+  const at = Math.floor(cycle());
+  loopSec = sec && sec.bars > 0 ? { from: Math.max(0, sec.from), bars: sec.bars } : null;
+  if (state.playing && state.owner === 'patch' && lastCode) await play(lastCode, loopSec ? loopSec.from : at, 'patch');
 }
 
 /**
@@ -191,17 +271,18 @@ export async function play(code: string, from = 0, owner = 'patch'): Promise<voi
   resumeAudio();
   await initEngine();
   hush();
-  offset = Math.max(0, from);
+  ribboned = !!loopSec;
+  offset = ribboned ? 0 : Math.max(0, from);
   lastCode = code;
-  const end = fullTrackEnd(code, 30)?.cycles ?? null;
+  const end = ribboned ? null : fullTrackEnd(code, 30)?.cycles ?? null;
   try {
-    await evaluateOrThrow(shifted(withEnd(code, end), offset));
+    await evaluateOrThrow(composed(code, offset, end));
   } catch (e) {
     hush();
     set({ playing: false });
     throw e;
   }
-  set({ playing: true, owner, cps: cpsOf(code), end });
+  set({ playing: true, owner, cps: cpsOf(code), end, ended: false });
   watchEnd();
 }
 
@@ -214,9 +295,10 @@ export async function playRaw(code: string, owner: string): Promise<void> {
   await initEngine();
   hush();
   offset = 0;
+  ribboned = false;
   lastCode = code;
   try {
-    await evaluateOrThrow(code);
+    await evaluateOrThrow(code, false); // the practice pattern: no mix (its own parts)
   } catch (e) {
     hush();
     set({ playing: false });
@@ -231,8 +313,8 @@ export async function update(code: string): Promise<void> {
   if (!state.playing) return play(code, 0, state.owner || 'patch');
   resumeAudio();
   lastCode = code;
-  const end = fullTrackEnd(code, 30)?.cycles ?? null;
-  await evaluateOrThrow(shifted(withEnd(code, end), offset));
+  const end = ribboned ? null : fullTrackEnd(code, 30)?.cycles ?? null;
+  await evaluateOrThrow(ribboned ? `${code}\n.ribbon(${loopSec!.from}, ${loopSec!.bars})` : composed(code, offset, end));
   set({ cps: cpsOf(code), end });
   watchEnd();
 }
@@ -243,18 +325,21 @@ export async function seek(to: number): Promise<void> {
   await play(lastCode, to, state.owner);
 }
 
-export function stop(): void {
+export function stop(ended = false): void {
   if (endTimer) clearInterval(endTimer);
   endTimer = null;
   if (ready) hush();
-  if (state.playing) set({ playing: false, end: null });
+  if (state.playing) set({ playing: false, end: null, ended });
 }
 
 /** The bar playing (cycles from the song's start, fractional); 0 when stopped. */
 export function cycle(): number {
   if (!state.playing) return 0;
   // the scheduler's time is slightly negative right after a start (its latency): never before bar 0
-  try { return Math.max(0, getTime() + offset); } catch { return 0; }
+  try {
+    if (ribboned && loopSec) return loopSec.from + mod(Math.max(0, getTime()), loopSec.bars);
+    return Math.max(0, getTime() + offset);
+  } catch { return 0; }
 }
 
 interface QHap { whole?: { begin: { valueOf(): number }; end: { valueOf(): number } }; value: unknown; hasOnset(): boolean }

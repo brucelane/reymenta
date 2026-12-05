@@ -8,6 +8,10 @@ declare module '@strudel/web/web.mjs' {
   export function getTime(): number;
   export function getAudioContext(): AudioContext;
   export function noteToMidi(note: string, defaultOctave?: number): number;
+  /** for the patch's mix line (strudelEngine.ts mixSt) */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  export function reify(p: unknown): { fmap(f: (v: unknown) => unknown): any };
+  export function stack(...pats: unknown[]): unknown;
   /** Strudel's pattern class (@strudel/core), for src/core/bassist.mjs */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   export const Pattern: { prototype: Record<string, any> };

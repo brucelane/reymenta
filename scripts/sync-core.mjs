@@ -7,8 +7,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// + the tabs for every musician (2026-12-03): repeats folding, drums, guitar
-export const CORE_FILES = ['songGrid.ts', 'scales.ts', 'bassist.mjs', 'strudelLength.ts', 'midiFile.ts', 'alsImport.ts', 'tabFold.ts', 'drumTab.ts', 'guitarTab.ts'];
+// + the tabs for every musician (2026-12-03): repeats folding, drums, guitar; the mix line of a patch (2026-12-05)
+export const CORE_FILES = ['songGrid.ts', 'scales.ts', 'bassist.mjs', 'strudelLength.ts', 'midiFile.ts', 'alsImport.ts', 'tabFold.ts', 'drumTab.ts', 'guitarTab.ts', 'strudelMixCode.ts'];
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const from = join(root, '..', 'WebApp', 'src', 'lib');
 const to = join(root, 'src', 'core');

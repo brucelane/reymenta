@@ -21,9 +21,19 @@ const LABEL: Record<Lang, Record<Part, string>> = {
   en: { bass: 'Bass', drums: 'Drums', gtr1: 'Guitar 1', gtr2: 'Guitar 2', keys1: 'Keys 1', keys2: 'Keys 2' },
 };
 const TXT = {
-  fr: { part: 'Partie', fold: 'Replier les répétitions', follow: 'suit la musique du PC', none: 'Pas de notes pour cette partie.', tuning: 'Accordage' },
-  en: { part: 'Part', fold: 'Fold repeats', follow: 'following the PC\'s song', none: 'No notes for this part.', tuning: 'Tuning' },
+  fr: {
+    part: 'Partie', fold: 'Replier les répétitions', follow: 'suit la musique du PC', none: 'Pas de notes pour cette partie.', tuning: 'Accordage',
+    loop: 'Boucle', loopOff: 'Boucle : non', size: 'Taille', sizeAuto: 'Taille : auto', bars: (n: number) => (n > 1 ? `${n} mesures par ligne` : '1 mesure par ligne'),
+    tap: 'Touchez une mesure pour y aller', noPatch: 'Pas de patch Strudel pour jouer ce morceau',
+  },
+  en: {
+    part: 'Part', fold: 'Fold repeats', follow: 'following the PC\'s song', none: 'No notes for this part.', tuning: 'Tuning',
+    loop: 'Loop', loopOff: 'Loop: off', size: 'Size', sizeAuto: 'Size: auto', bars: (n: number) => (n > 1 ? `${n} bars a row` : '1 bar a row'),
+    tap: 'Tap a bar to go there', noPatch: 'No Strudel patch to play this track',
+  },
 };
+type Engine = typeof import('./strudelEngine');
+interface Section { name: string; from: number; bars: number }
 const FINGER_COLORS = ['#ffffff', '#ff6b6b', '#4dff9a', '#6fa8ff', '#ffe04d'];
 const PXB = 40;
 
@@ -55,8 +65,10 @@ function useRemoteClock(folder: string, sources: string[], local: boolean): Cloc
   return clock;
 }
 
-export function PartsView({ lang, folder, tab, clock, sources }: {
+export function PartsView({ lang, folder, tab, clock, sources, code }: {
   lang: Lang; folder: string; tab: WTab; clock?: ClockAt; sources: string[];
+  /** the track's Strudel patch: a tap on a bar plays it from there, a section can loop (2026-12-05) */
+  code?: string;
 }) {
   const L = LABEL[lang], T = TXT[lang];
   const song = tab.song;
@@ -82,9 +94,61 @@ export function PartsView({ lang, folder, tab, clock, sources }: {
     m.addEventListener('change', on);
     return () => m.removeEventListener('change', on);
   }, []);
-  const perRow = wide ? 4 : 2;
+  // the size (2026-12-05, like the WebApp's Track pane zoom): fewer bars a row = everything bigger (the rows fill the
+  // width); 0 = auto (4 in landscape, 2 in portrait), kept in this browser
+  const [size, setSize] = useState<number>(() => { try { return Number(localStorage.getItem('ws:partsSize')) || 0; } catch { return 0; } });
+  const chooseSize = (n: number) => { setSize(n); try { localStorage.setItem('ws:partsSize', String(n)); } catch { /* blocked */ } };
+  const perRow = size || (wide ? 4 : 2);
+
+  // the Workshop's engine, loaded once the track has a patch (lazy chunk): a tap plays from a bar, a section loops,
+  // and its clock moves the playhead even when the Strudel section is closed
+  const engRef = useRef<Engine | null>(null);
+  const [loop, setLoop] = useState<{ from: number; bars: number } | null>(null);
+  const [engClock, setEngClock] = useState<ClockAt | undefined>();
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    if (!code) return;
+    let alive = true;
+    void import('./strudelEngine').then((m) => { if (alive) { engRef.current = m; setLoop(m.loopSection()); } });
+    return () => { alive = false; };
+  }, [!!code]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      const m = engRef.current;
+      if (!m) return;
+      const s = m.engineState();
+      setEngClock(s.playing && s.owner === 'patch' ? { msg: { t: 'clock', f: folder, p: 1, c: m.cycle(), s: s.cps }, at: performance.now() } : undefined);
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [folder]);
+  /** runs an engine action from the tap itself (the audio resumed first, before any await) */
+  const withEngine = (f: (m: Engine) => Promise<void>) => {
+    const m = engRef.current;
+    if (!m || !code) { setErr(T.noPatch); return; }
+    m.resumeAudio();
+    setErr('');
+    void f(m).catch((e) => setErr((e as Error)?.message ?? String(e)));
+  };
+  const tapBar = (index: number) => withEngine(async (m) => {
+    if (m.loopSection()) { await m.setLoopSection(null); setLoop(null); }
+    const s = m.engineState();
+    if (s.playing && s.owner === 'patch') await m.seek(index);
+    else await m.play(code!, index, 'patch');
+  });
+  const chooseLoop = (sec: Section | null) => withEngine(async (m) => {
+    const next = sec ? { from: sec.from, bars: sec.bars } : null;
+    await m.setLoopSection(next);
+    setLoop(next);
+    const s = m.engineState();
+    if (next && !(s.playing && s.owner === 'patch')) await m.play(code!, next.from, 'patch');
+  });
 
   const bars = useMemo(() => computeBars(song), [song]);
+  // the sections (a bar with a section name starts one, it lasts until the next)
+  const sections = useMemo<Section[]>(() => {
+    const starts = bars.filter((b) => b.sections.length > 0);
+    return starts.map((b, i) => ({ name: b.sections.join(' · '), from: b.index, bars: (starts[i + 1]?.index ?? bars.length) - b.index }));
+  }, [bars]);
   // lanes, items and what the fold compares, per part
   const view = useMemo<{ lanes: Lane[]; items: Item[]; foldNotes: TabNote[]; gap: number } | null>(() => {
     if (part === 'drums') {
@@ -133,8 +197,8 @@ export function PartsView({ lang, folder, tab, clock, sources }: {
   const rows = useMemo(() => { const out: (typeof drawn)[] = []; for (let i = 0; i < drawn.length; i += perRow) out.push(drawn.slice(i, i + perRow)); return out; }, [drawn, perRow]);
 
   // the playhead: the Workshop's Strudel, else the PC's song
-  const remote = useRemoteClock(folder, sources, !!clock && clock.msg.p === 1);
-  const active = clock && clock.msg.p === 1 ? clock : remote;
+  const remote = useRemoteClock(folder, sources, (!!clock && clock.msg.p === 1) || !!engClock);
+  const active = clock && clock.msg.p === 1 ? clock : engClock ?? remote;
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     if (!active) return;
@@ -172,8 +236,24 @@ export function PartsView({ lang, folder, tab, clock, sources }: {
           </select>
         )}
         <label className="pv-check"><input type="checkbox" checked={fold} onChange={(e) => setFold(e.target.checked)} /> {T.fold}</label>
-        {!clock && remote && <span className="pv-follow">● {T.follow}</span>}
+        {code && sections.length > 0 && (
+          <select
+            value={loop ? String(loop.from) : ''}
+            onChange={(e) => chooseLoop(e.target.value === '' ? null : sections.find((s) => String(s.from) === e.target.value) ?? null)}
+            aria-label={T.loop}
+          >
+            <option value="">{T.loopOff}</option>
+            {sections.map((s) => <option key={s.from} value={s.from}>{`${T.loop} : ${s.name} (${s.from + 1}–${s.from + s.bars})`}</option>)}
+          </select>
+        )}
+        <select value={size} onChange={(e) => chooseSize(Number(e.target.value))} aria-label={T.size}>
+          <option value={0}>{T.sizeAuto}</option>
+          {[3, 2, 1].map((n) => <option key={n} value={n}>{T.bars(n)}</option>)}
+        </select>
+        {!clock && !engClock && remote && <span className="pv-follow">● {T.follow}</span>}
       </div>
+      {code && <p className="pv-hint">{T.tap}</p>}
+      {err && <p className="pv-err">{err}</p>}
       {!view ? <p className="ws-dim">{T.none}</p> : (
         <div className="pv-sheet">
           {rows.map((row, ri) => {
@@ -188,8 +268,9 @@ export function PartsView({ lang, folder, tab, clock, sources }: {
                   const outer = outerLast && ob.reps > 1 ? (place?.outer === oi ? `${place.outerPass}/${ob.reps}` : `×${ob.reps}`) : '';
                   const by = bottom + 10;
                   return (
-                    <g key={bar.index}>
-                      <rect x={bx} y={TOP - 7} width={bar.beats * PXB} height={bottom - TOP + 14} className={place?.drawn === bar.index ? 'pv-cur' : 'pv-bg'} />
+                    <g key={bar.index} onClick={code ? () => tapBar(bar.index) : undefined} className={code ? 'pv-tap' : undefined}>
+                      <rect x={bx} y={TOP - 7} width={bar.beats * PXB} height={bottom - TOP + 14}
+                        className={place?.drawn === bar.index ? 'pv-cur' : loop && bar.index >= loop.from && bar.index < loop.from + loop.bars ? 'pv-loop' : 'pv-bg'} />
                       <text x={bx + 2} y={11} className="pv-num">{bar.index + 1}</text>
                       {bar.sections.length > 0 && <text x={bx + 22} y={11} className="pv-sec">{bar.sections.join(' · ')}</text>}
                       {rep && <text x={bx + bar.beats * PXB - 3} y={11} className="pv-rep">{rep}</text>}
