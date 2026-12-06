@@ -14,8 +14,8 @@ import { turnstileToken } from '../../turnstile';
 import type { Lang } from '../../i18n';
 import { DEFAULT_FLOW_URL } from '../../workshop/grooves';
 import {
-  cleanRoom, MAX_CODE, MAX_PLAYERS, newPlayerId, newRoomCode, OnlineRoom, parsePeerMessage, PRESENCE_MS, ROOM_RE, toNextBar, toWire,
-  type PeerMessage, type Role,
+  bestOffset, cleanRoom, MAX_CODE, MAX_PLAYERS, newPlayerId, newRoomCode, OnlineRoom, parsePeerMessage, PRESENCE_MS, ROOM_RE, toNextBar, toWire,
+  type ClockSample, type PeerMessage, type Role,
 } from './onlineRoom';
 import { hydraStarter, stripTempo, strudelStarter } from './starters';
 import { JamSynth } from './synth';
@@ -23,6 +23,8 @@ import type { JamBeatMsg, JamStateMsg } from '../../../../src/room/protocol';
 import './online.css';
 
 const JamView = lazy(() => import('../JamView'));
+// the room's track: every part's tab and a synced ▶ (2026-12-06)
+const RoomSong = lazy(() => import('./RoomSong'));
 
 const BASE = isNativeApp ? 'https://live.brucelane.fr' : '';
 const API = `${BASE}/api/jamjoin`;
@@ -212,6 +214,23 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
       offset = body.now - (t0 + t1) / 2; // the server's clock: one beat grid for the whole room
     } catch { synth.close(); setPhase('error'); return; }
     const now = () => Date.now() + offset;
+    // the clock lined up better (2026-12-06): a few pings, the fastest answer kept, again every minute (the token's
+    // answer alone could be off by a cold start's delay: the phones were audibly apart)
+    const samples: ClockSample[] = [];
+    const ping = async () => {
+      try {
+        const t0 = Date.now();
+        const res = await fetch(`${API}?ping=1&_=${t0}`, { cache: 'no-store' });
+        const t1 = Date.now();
+        const b = (await res.json()) as { now?: unknown };
+        if (typeof b.now !== 'number') return;
+        samples.push({ t0, t1, server: b.now });
+        if (samples.length > 12) samples.splice(0, samples.length - 12);
+        const o = bestOffset(samples);
+        if (o !== undefined) offset = o;
+      } catch { /* keep the offset we have */ }
+    };
+
     const group = body.group!;
     const ws = new WebSocket(body.url!, 'json.webpubsub.azure.v1');
     const send = (m: PeerMessage) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'sendToGroup', group, dataType: 'json', data: toWire(m), noEcho: true })); };
@@ -259,6 +278,8 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
     };
     ws.onclose = () => { if (session.current?.ws === ws) end(Date.now() >= endAt - 5000 ? 'ended' : 'lost'); };
     timers.push(window.setInterval(() => r.tick(), 50));
+    timers.push(window.setInterval(() => { void ping(); }, 60000));
+    void (async () => { for (let i = 0; i < 5 && session.current?.ws === ws; i++) await ping(); })();
     timers.push(window.setInterval(() => send(r.presence()), PRESENCE_MS));
     timers.push(window.setInterval(() => {
       setBeat({ msg: r.beat(), at: performance.now() });
@@ -319,6 +340,10 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
         {parts > 0 && needTap && <p className="oj-dim">{t.tapStrudel}</p>}
         {!others.length && <ShareLink t={t} link={link} copied={copied} copy={copy} />}
 
+        <Suspense fallback={null}>
+          <RoomSong lang={lang} room={s.room} now={s.now} onRoomChange={() => { setState(s.room.state()); syncFrames('s'); }} />
+        </Suspense>
+
         <nav className="oj-roles" role="tablist">
           {(['music', 'visuals', 'strudel'] as Role[]).map((r) => (
             <button key={r} role="tab" aria-selected={role === r} className={`tab-toggle${role === r ? ' on' : ''}`} onClick={() => pickRole(r)}>{t.roles[r]}</button>
@@ -342,7 +367,27 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
           </section>
         )}
         {role === 'music' && state.mine >= 0 && state.tracks[state.mine]?.k === 'drums' && (
-          <p className="oj-dim">{t.drumsHint} <button className="tab-toggle" onClick={() => { pickRole('strudel'); setFlowOpen(true); }}>{t.roles.strudel}</button></p>
+          <section className="oj-code">
+            <p className="oj-dim">{t.drumsHint} <button className="tab-toggle" onClick={() => { pickRole('strudel'); setFlowOpen(true); }}>{t.roles.strudel}</button></p>
+            {/* strudel-flow right under the drum pads (2026-12-06, the user): build a groove with the blocks, "Send to
+                jam" lands it below, then it plays for the room as this player's Strudel part */}
+            <div className="oj-buttons oj-left">
+              <button className="tab-toggle" onClick={() => setFlowOpen((o) => !o)}>{flowOpen ? t.flowHide : t.flow}</button>
+            </div>
+            {flowOpen && (
+              <>
+                <p className="oj-dim">{t.flowHint}</p>
+                <iframe ref={flowFrame} className="oj-flow" title="strudel-flow" src={DEFAULT_FLOW_URL} allow="autoplay; clipboard-write" />
+                <textarea value={strudelCode} onChange={(e) => setStrudelCode(e.target.value)} spellCheck={false} autoCapitalize="none" autoCorrect="off" rows={4} maxLength={MAX_CODE} />
+                <div className="oj-buttons oj-left">
+                  <button className="big" onClick={() => share('s', strudelCode)}>{t.send}</button>
+                  {s.room.strudel.has(s.room.me.id) && <button className="tab-toggle" onClick={() => share('s', '')}>{t.removePart}</button>}
+                  {note && <span className="oj-dim">{note}</span>}
+                </div>
+                {strudelErr && <p className="warn">{t.errorIn} {strudelErr}</p>}
+              </>
+            )}
+          </section>
         )}
         {role === 'strudel' && (
           <section className="oj-code">

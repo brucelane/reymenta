@@ -308,6 +308,15 @@ export async function playRaw(code: string, owner: string): Promise<void> {
   watchEnd();
 }
 
+/** New raw code while it plays (the Riff screen's edits, 2026-12-06): evaluated as it is, the scheduler going on, so
+ * an added note doesn't send playback back to bar 0. Not playing: a playRaw. */
+export async function updateRaw(code: string, owner: string): Promise<void> {
+  if (!state.playing || state.owner !== owner) return playRaw(code, owner);
+  lastCode = code;
+  await evaluateOrThrow(code, false);
+  set({ cps: cpsOf(code) });
+}
+
 /** New code while playing: evaluated without restarting the scheduler (the bar goes on). */
 export async function update(code: string): Promise<void> {
   if (!state.playing) return play(code, 0, state.owner || 'patch');

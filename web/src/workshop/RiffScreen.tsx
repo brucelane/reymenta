@@ -11,7 +11,7 @@ import {
   KEYS_SOUNDS, MAX_RIFF_BARS, RIFF_LENGTHS, STEPS, addRiffBar, bassAt, fretOf, isEmptyRiff, isReservedProject, keyCell,
   newRiff, removeRiffBar, riffCode, setBass, toggleKey, validateRiff, type Riff,
 } from './riff';
-import { cycle, engineState, playRaw, stop, subscribe } from './strudelEngine';
+import { cycle, engineState, playRaw, stop, subscribe, updateRaw } from './strudelEngine';
 
 const T = {
   fr: {
@@ -78,14 +78,14 @@ export default function RiffScreen({ lang, lib, setLib, folder, openTrack }: {
     try { localStorage.setItem(DRAFT, JSON.stringify(riff)); } catch { /* full or blocked */ }
   }, [riff, folder]);
 
-  // playing: follows the engine; a change while playing restarts the loop with the new notes
+  // playing: follows the engine; a change while playing goes into the loop as it plays (no restart from bar 1)
   useEffect(() => subscribe((s) => setPlaying(s.playing && s.owner === 'riff')), []);
   useEffect(() => () => { if (engineState().owner === 'riff') stop(); }, []);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     if (!playing) return;
-    const timer = window.setTimeout(() => { void playRaw(code, 'riff').catch((e) => setError(t.playError + (e as Error).message)); }, 150);
+    const timer = window.setTimeout(() => { void updateRaw(code, 'riff').catch((e) => setError(t.playError + (e as Error).message)); }, 150);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code]);

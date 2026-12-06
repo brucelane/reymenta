@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import type { MidiMsg } from '../src/jam/jam';
 import { stripTempo } from '../web/src/jam/online/starters';
-import { dueAt, FLOOD_MAX, MAX_CODE, MAX_PLAYERS, MIN_AHEAD_MS, newPlayerId, newRoomCode, SEND_BURST, toNextBar, toWire, OnlineRoom, onlineConfig, parsePeerMessage, PRESENCE_TIMEOUT_MS, ROOM_RE, type PeerMessage } from '../web/src/jam/online/onlineRoom';
+import { dueAt, FLOOD_MAX, MAX_CODE, MAX_PLAYERS, MIN_AHEAD_MS, newPlayerId, newRoomCode, SEND_BURST, toNextBar, toWire, OnlineRoom, bestOffset, songJoin, songStart, trackScale, onlineConfig, parsePeerMessage, PRESENCE_TIMEOUT_MS, ROOM_RE, type PeerMessage } from '../web/src/jam/online/onlineRoom';
 
 const require = createRequire(import.meta.url);
 const jamjoin = require('../api/jamjoin/index.js');
@@ -223,4 +223,62 @@ test('code from a peer: validated', () => {
   assert.equal(toNextBar(0, 120), 2000);
   assert.equal(toNextBar(500, 120), 1500);
   assert.equal(stripTempo('setcps(0.5)\n$: s("bd")\n  setcpm(30)'), '$: s("bd")');
+});
+
+test('the room track: picked and started for every page, the latest wins, a newcomer gets it, pads follow', () => {
+  const clock = { t: 50_000_000 };
+  const { rooms: [a, b, c] } = wire(3, clock);
+  assert.equal(a.setSong('ambivalence', 0), 'ok');
+  assert.equal(b.song?.f, 'ambivalence');
+  assert.equal(b.song?.at, 0);
+  assert.equal(a.setSong('ambivalence', 1), 'wait'); // a double tap
+  clock.t += 1500;
+  const at = songStart(clock.t, 2000);
+  assert.equal(at % 2000, 0);
+  assert.ok(at - clock.t >= 2500);
+  assert.equal(b.setSong('ambivalence', at), 'ok');
+  assert.equal(a.song?.at, at);
+  assert.equal(c.song?.at, at);
+  // bad folders and far times refused
+  assert.equal(parsePeerMessage({ t: 'tr', f: '../x', v: clock.t, at: 0 }, 'abcdefgh12', clock.t), undefined);
+  assert.equal(parsePeerMessage({ t: 'tr', f: 'x', v: clock.t, at: clock.t + 60_000 }, 'abcdefgh12', clock.t), undefined);
+  // a newcomer greeted by anyone gets the same song
+  const got: PeerMessage[] = [];
+  const late = new OnlineRoom({ id: 'latecomer2', name: 'L', hue: 1 }, () => clock.t, () => {}, () => {});
+  const c2 = new OnlineRoom(c.me, () => clock.t, (m) => got.push(m), () => {});
+  c2.receive(parsePeerMessage(toWire({ t: 'tr', id: 'x', f: 'ambivalence', v: b.song!.v, at }), b.me.id, clock.t)!);
+  c2.greet();
+  for (const m of got) { const p = parsePeerMessage(JSON.parse(JSON.stringify(toWire(m))), c2.me.id, clock.t); if (p) late.receive(p); }
+  assert.deepEqual([late.song?.f, late.song?.at], ['ambivalence', at]);
+  // the pads on the track's tempo and key
+  assert.equal(a.followTrack(120, trackScale('E', 'major')), true);
+  assert.equal(a.cfg.bpm, 120);
+  assert.equal(a.jam.cfg.root, 4);
+  assert.equal(a.jam.cfg.mode, 'major');
+  assert.equal(a.followTrack(120, trackScale('E', 'major')), false);
+  // stop for all
+  clock.t += 1500;
+  a.setSong('ambivalence', 0);
+  assert.equal(c.song?.at, 0);
+});
+
+test('joining a song: bar 0 before it starts, else the next bar; scales from track keys; clock offset', () => {
+  assert.deepEqual(songJoin(1000, 5000, 2000), { bar: 0, due: 5000 });
+  assert.deepEqual(songJoin(9500, 5000, 2000), { bar: 3, due: 11000 });
+  assert.deepEqual(trackScale('Bb', 'harmonic minor'), { root: 10, mode: 'harmonicMinor' });
+  assert.deepEqual(trackScale('F#', 'phrygian dominant'), { root: 6, mode: 'phrygian' });
+  assert.deepEqual(trackScale('G#', 'aeolian'), { root: 8, mode: 'minor' });
+  assert.deepEqual(trackScale('C', 'bayati in 12 tones'), { root: 0, mode: 'phrygian' });
+  assert.equal(trackScale('', 'minor'), undefined);
+  // the fastest answer wins: server 10 ms ahead
+  assert.equal(bestOffset([{ t0: 0, t1: 400, server: 300 }, { t0: 1000, t1: 1040, server: 1030 }]), 10);
+  assert.equal(bestOffset([]), undefined);
+});
+
+test('api/jamjoin ping: the server time, no token', async () => {
+  const ctx: { res?: { status: number; body: { now?: number } } } = {};
+  const t0 = Date.now();
+  await jamjoin(ctx, { query: { ping: '1' }, headers: {} });
+  assert.equal(ctx.res?.status, 200);
+  assert.ok((ctx.res?.body.now ?? 0) >= t0);
 });

@@ -83,6 +83,10 @@ module.exports = async function (context, req) {
     context.res = { status, headers, body };
   };
 
+  // GET ?ping=1 -> {now}: the pages ask a few times and keep the fastest answer, to line their clocks up within a
+  // few ms (2026-12-06: one answer with the token, through a cold start, left the phones audibly apart)
+  if (req.query.ping) return reply(200, { now: Date.now() });
+
   const id = String(req.query.id || '');
   const room = String(req.query.room || '').toLowerCase();
   if (!ID_RE.test(id) || !ROOM_RE.test(room)) return reply(400, { error: 'bad id or room' });

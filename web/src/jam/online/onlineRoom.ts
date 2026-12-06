@@ -12,6 +12,7 @@
 //   goes out once per other player.
 import { Jam, type JamStateMsg, type JamBeatMsg, type MidiMsg } from '../../../../src/jam/jam';
 import { validateJam, type JamConfig } from '../../../../src/jam/config';
+import { MODES, PITCH_NAMES } from '../../../../src/core/scales';
 
 export const MAX_PLAYERS = 5;
 /** a note leaves at least this early: the internet's delay hides inside it */
@@ -85,9 +86,19 @@ export type PeerMessage =
   /** notes and knobs, due at `at` (the shared clock, ms) */
   | { t: 'm'; id: string; at: number; msgs: MidiMsg[] }
   /** code for the room, `v` = when it was sent (the shared clock: the latest Hydra code wins); "" = my part removed */
-  | { t: 'c'; id: string; k: CodeKind; v: number; code: string };
+  | { t: 'c'; id: string; k: CodeKind; v: number; code: string }
+  /** the room's track (2026-12-06): a public library folder ("" = none), `at` = when its bar 0 plays on the shared
+   *  clock (0 = stopped), `v` = when it was set (the latest wins). Only the folder travels: each page loads its tab and
+   *  patch from the public library itself, never code from another page. */
+  | { t: 'tr'; id: string; f: string; v: number; at: number };
 
 const ID_RE = /^[A-Za-z0-9_-]{8,40}$/;
+/** a public library folder name */
+export const FOLDER_RE = /^[\w.-]{1,80}$/;
+/** a track's start may be this far in the past (a newcomer joins a song that plays) */
+export const SONG_MAX_AGE_MS = 3 * 3600_000;
+/** the start of a song: at least this ahead, so every page loads it and hears bar 0 */
+export const SONG_LEAD_MS = 2500;
 const KINDS = ['noteon', 'noteoff', 'cc'] as const;
 const int = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
 
@@ -112,6 +123,7 @@ export function toWire(m: PeerMessage): Record<string, unknown> {
   if (m.t === 'p') return { t: 'p', tr: m.tr, ro: ROLES.indexOf(m.ro), nm: m.nm, hue: m.hue };
   if (m.t === 'bye') return { t: 'bye' };
   if (m.t === 'c') return { t: 'c', k: m.k, v: Math.round(m.v), code: m.code };
+  if (m.t === 'tr') return { t: 'tr', f: m.f, v: Math.round(m.v), at: Math.round(m.at) };
   return {
     t: 'm', at: Math.round(m.at),
     m: m.msgs.map((x) => x.type === 'cc' ? [2, x.channel, x.controller, x.value] : x.type === 'noteon' ? [0, x.channel, x.note, x.velocity] : [1, x.channel, x.note]),
@@ -133,6 +145,12 @@ export function parsePeerMessage(raw: unknown, from: unknown, now: number): Peer
     if ((o.k !== 'h' && o.k !== 's') || typeof o.code !== 'string' || o.code.length > MAX_CODE) return undefined;
     if (typeof o.v !== 'number' || !Number.isFinite(o.v) || o.v > now + 10000) return undefined;
     return { t: 'c', id, k: o.k, v: o.v, code: o.code };
+  }
+  if (o.t === 'tr') {
+    if (typeof o.f !== 'string' || (o.f !== '' && !FOLDER_RE.test(o.f))) return undefined;
+    if (typeof o.v !== 'number' || !Number.isFinite(o.v) || o.v > now + 10000) return undefined;
+    if (typeof o.at !== 'number' || !Number.isFinite(o.at) || (o.at !== 0 && (o.at > now + 30000 || o.at < now - SONG_MAX_AGE_MS))) return undefined;
+    return { t: 'tr', id, f: o.f, v: o.v, at: o.f ? o.at : 0 };
   }
   if (o.t === 'm') {
     if (typeof o.at !== 'number' || !Number.isFinite(o.at) || Math.abs(o.at - now) > 10000 || !Array.isArray(o.m)) return undefined;
@@ -158,6 +176,37 @@ export function dueAt(now: number, delayMs: number, gridMs: number, minAhead = M
 export interface Peer { id: string; track: number; role: Role; name: string; hue: number; seen: number }
 /** a piece of code in the room: who sent it, when (shared clock) */
 export interface RoomCode { id: string; v: number; code: string }
+/** the room's track: who set it, when, its folder, when its bar 0 plays (0: stopped) */
+export interface RoomSong { id: string; v: number; f: string; at: number }
+
+/** The next bar line of `barMs` bars on the shared clock at least `lead` ms from now: where a song starts, so the
+ *  pads' grid (beats from the clock's 0) and the song's bars line up. */
+export function songStart(now: number, barMs: number, lead = SONG_LEAD_MS): number {
+  return Math.ceil((now + lead) / barMs) * barMs;
+}
+
+/** Where a page that's ready at `now` joins a song started at `at`: bar `bar` (0-based), due at `due` (shared clock):
+ *  bar 0 when it hasn't started yet, else the next whole bar. */
+export function songJoin(now: number, at: number, barMs: number, minAhead = 120): { bar: number; due: number } {
+  if (now + minAhead <= at) return { bar: 0, due: at };
+  const bar = Math.ceil((now + minAhead - at) / barMs);
+  return { bar, due: at + bar * barMs };
+}
+
+/** A track's key as the pads' scale: root 0-11 from "A", "Bb", "F#"; the mode from its words (aeolian = minor,
+ *  "phrygian dominant" = phrygian...), else minor pentatonic. undefined when the tonality isn't a note. */
+export function trackScale(tonality?: string, mode?: string): { root: number; mode: string } | undefined {
+  const m = /^([A-Ga-g])([#b\u266f\u266d]?)/.exec((tonality ?? '').trim());
+  if (!m) return undefined;
+  let root = PITCH_NAMES.indexOf(m[1].toUpperCase());
+  if (m[2] === '#' || m[2] === '\u266f') root += 1;
+  if (m[2] === 'b' || m[2] === '\u266d') root += 11;
+  const words = (mode ?? '').toLowerCase().replace(/[^a-z ]/g, ' ').trim().split(/\s+/);
+  const camel = words.map((w, i) => (i ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join('');
+  const alias: Record<string, string> = { aeolian: 'minor', ionian: 'major', hungarian: 'harmonicMinor', neapolitan: 'phrygian', hijaz: 'phrygian', bayati: 'phrygian', saba: 'phrygian' };
+  const name = MODES[camel] ? camel : alias[words[0]] ?? (MODES[words[0]] ? words[0] : 'minorPenta');
+  return { root: root % 12, mode: name };
+}
 
 /** The bar (4 beats) in ms, and the time to the next bar line of the shared clock: Strudel starts there. */
 export const barMs = (bpm: number) => (4 * 60000) / bpm;
@@ -165,8 +214,9 @@ export const toNextBar = (now: number, bpm: number) => { const b = barMs(bpm); r
 
 /** The room as one page sees it. `send` goes to the group; `play` to this page's synth (shared-clock time). */
 export class OnlineRoom {
-  readonly cfg = onlineConfig();
   readonly jam: Jam;
+  /** the room's config: the Jam's (its tempo and scale follow the room's track) */
+  get cfg(): JamConfig { return this.jam.cfg; }
   readonly peers = new Map<string, Peer>();
   /** peers muted here for flooding */
   readonly muted = new Set<string>();
@@ -176,6 +226,9 @@ export class OnlineRoom {
   hydra: RoomCode | undefined;
   /** the room's Strudel parts, one per player */
   readonly strudel = new Map<string, RoomCode>();
+  /** the room's track (public library folder) and its start */
+  song: RoomSong | undefined;
+  private lastSong = -Infinity;
   private bucket = SEND_BURST;
   private bucketAt = 0;
   private lastCode = -Infinity;
@@ -188,7 +241,7 @@ export class OnlineRoom {
     private readonly play: (msgs: MidiMsg[], at: number) => void,
   ) {
     const clock = () => ({ beat: (this.now() / 60000) * this.cfg.bpm, bpm: this.cfg.bpm, playing: true });
-    this.jam = new Jam(this.cfg, (msgs, delayMs) => this.out(msgs, delayMs), clock, now, true);
+    this.jam = new Jam(onlineConfig(), (msgs, delayMs) => this.out(msgs, delayMs), clock, now, true);
     this.jam.join(me.id);
   }
 
@@ -222,6 +275,41 @@ export class OnlineRoom {
     if (this.hydra?.id === this.me.id) this.send({ t: 'c', id: this.me.id, k: 'h', v: this.hydra.v, code: this.hydra.code });
     const mine = this.strudel.get(this.me.id);
     if (mine) this.send({ t: 'c', id: this.me.id, k: 's', v: mine.v, code: mine.code });
+    // the room's track, whoever set it (its setter may have left): the newcomer keeps the latest
+    if (this.song) this.send({ t: 'tr', id: this.me.id, f: this.song.f, v: this.song.v, at: this.song.at });
+  }
+
+  /**
+   * The room's track for everyone: a folder ("" = none) and when its bar 0 plays (0 = stopped). 'wait' within a
+   * 300 ms of my last change (a double tap).
+   */
+  setSong(f: string, at: number): 'ok' | 'wait' | 'bad' {
+    if (f !== '' && !FOLDER_RE.test(f)) return 'bad';
+    const now = this.now();
+    if (now - this.lastSong < 300) return 'wait';
+    this.lastSong = now;
+    // strictly later than what the room has (two pages' clocks may be a few ms apart)
+    const v = Math.max(Math.round(now), (this.song?.v ?? 0) + 1);
+    const m: PeerMessage = { t: 'tr', id: this.me.id, f, v, at: f ? Math.round(at) : 0 };
+    this.applySong(m);
+    this.send(m);
+    return 'ok';
+  }
+
+  /** the latest wins; the same song again (a greeting, from anyone) changes nothing */
+  private applySong(m: Extract<PeerMessage, { t: 'tr' }>): boolean {
+    const cur = this.song;
+    if (cur && (cur.v > m.v || (cur.v === m.v && ((cur.f === m.f && cur.at === m.at) || cur.id >= m.id)))) return false;
+    this.song = { id: m.id, v: m.v, f: m.f, at: m.at };
+    return true;
+  }
+
+  /** The pads follow the room's track: its tempo (bpm) and its key. true when something changed. */
+  followTrack(bpm: number, scale?: { root: number; mode: string }): boolean {
+    let changed = false;
+    if (bpm >= 30 && bpm <= 300 && Math.abs(bpm - this.cfg.bpm) > 0.001) { this.jam.cfg = { ...this.jam.cfg, bpm }; changed = true; }
+    if (scale && (scale.root !== this.cfg.root || scale.mode !== this.cfg.mode)) changed = this.jam.setScale(scale.root, scale.mode) || changed;
+    return changed;
   }
 
   setRole(role: Role): void {
@@ -310,6 +398,7 @@ export class OnlineRoom {
     const p = this.peers.get(m.id);
     if (p) p.seen = now;
     if (m.t === 'c') return this.applyCode(m);
+    if (m.t === 'tr') return this.applySong(m);
     this.play(m.msgs, m.at);
     return false;
   }
@@ -348,4 +437,15 @@ export class OnlineRoom {
     this.jam.leave(this.me.id);
     this.send({ t: 'bye', id: this.me.id });
   }
+}
+
+/** One clock sample: sent at t0, answered at t1 (this page's ms), the server's time in between. */
+export interface ClockSample { t0: number; t1: number; server: number }
+/** The server clock's offset from this page's (server = local + offset) from the fastest answers: the shortest round
+ *  trip has the least room for one-way delays. undefined without a sample. */
+export function bestOffset(samples: ClockSample[]): number | undefined {
+  const ok = samples.filter((s) => s.t1 >= s.t0 && Number.isFinite(s.server));
+  if (!ok.length) return undefined;
+  const best = ok.reduce((a, b) => (b.t1 - b.t0 < a.t1 - a.t0 ? b : a));
+  return best.server - (best.t0 + best.t1) / 2;
 }

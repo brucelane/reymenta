@@ -491,4 +491,21 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   `Workshop start="riff"`) and a riff's track ("Edit the riff"). Works offline and on the show Wi-Fi alike (all on
   the phone). Tests `test/riff.test.ts` (4, the patch through Strudel's transpiler and queried) + workshop (+1),
   109/109; clicked through in headless Edge at 390 px (frets, +, play with the playhead, BR refused, saved, Edit the
-  riff), no errors. Not tried on the phone or by ear yet; no new APK built.
+  riff), no errors. Not tried on the phone or by ear yet. The same day: debug APK installed on the phone
+  (`pnpm deploy:android`) and the release AAB built (versionCode 6120603, `android/app/build/outputs/bundle/release/`),
+  not uploaded to Play yet.
+- 2026-12-06 (6.12.6.4), after the first real online Jam (3 phones in one room, notes heard on all, debug APK on the
+  Galaxy A10 and A53 over wireless adb): (1) **the room's track** (`web/src/jam/online/RoomSong.tsx`): anyone picks a
+  public library track for the whole room, "▶ for the whole room" starts it on every page at the same bar line of the
+  shared clock (`songStart`: 2.5 s ahead, on a bar line so the pads' grid matches), "■ Stop for all"; a late page joins
+  at the next bar (`songJoin`); each page shows every part's tab (the Workshop's PartsView, playhead from the shared
+  clock) and the bass sound row, and plays the patch with the Workshop's engine (owner `room`). Only the folder
+  travels (peer message `t: 'tr'`, latest `v` wins, greeted to newcomers by anyone); the pads follow the track's
+  tempo and key (`followTrack`, `trackScale`: "phrygian dominant" -> phrygian, hijaz/bayati/saba -> phrygian...).
+  (2) Drums: strudel-flow under the drum pads (its "Send to jam" lands below, sent as the player's Strudel part); the
+  hint button to the Strudel role kept. (3) **Sync**: `api/jamjoin?ping=1` -> `{now}`; each page pings 5 times at
+  entry and once a minute, keeping the fastest answer (`bestOffset`) instead of the token answer alone (a cold start
+  skewed it); the synth subtracts the browser's `outputLatency`/`baseLatency`. (4) The Riff screen: an edit while it
+  plays goes in without restarting from bar 1 (`updateRaw`). Tests 112/112 (+3 onlinejam); room clicked through in
+  headless Edge with a fake Web PubSub (pick, countdown, bar 2 with the playhead, stop, strudel-flow under drums).
+  Needs the push (SWA deploys the page and the API) before phones get it; not tried with real phones yet.

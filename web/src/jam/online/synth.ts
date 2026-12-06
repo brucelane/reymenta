@@ -65,7 +65,10 @@ export class JamSynth {
 
   /** messages at AudioContext time `t` (late ones play at once) */
   play(msgs: MidiMsg[], t: number): void {
-    const at = Math.max(t, this.ctx.currentTime + 0.005);
+    // the output's own delay (the device's buffer, as the browser reports it) taken off, so the sound leaves the
+    // speaker at `t` on every phone (2026-12-06); Bluetooth's extra delay isn't reported
+    const lat = Math.min(0.3, Math.max(0, (this.ctx as AudioContext & { outputLatency?: number }).outputLatency || this.ctx.baseLatency || 0));
+    const at = Math.max(t - lat, this.ctx.currentTime + 0.005);
     for (const m of msgs) {
       if (m.type === 'cc' && m.controller !== undefined && m.value !== undefined) this.setCc(m.channel, m.controller, cc01(m.value), at);
       else if (m.type === 'noteon' && m.note !== undefined) this.noteOn(m.channel, m.note, (m.velocity ?? 100) / 127, at);
