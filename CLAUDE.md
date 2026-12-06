@@ -509,3 +509,13 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   plays goes in without restarting from bar 1 (`updateRaw`). Tests 112/112 (+3 onlinejam); room clicked through in
   headless Edge with a fake Web PubSub (pick, countdown, bar 2 with the playhead, stop, strudel-flow under drums).
   Needs the push (SWA deploys the page and the API) before phones get it; not tried with real phones yet.
+- 2026-12-06 (6.12.6.5): `android.ps1` at the repo root: installs the built debug APK on phones over wireless adb and
+  starts the app (`.\android.ps1 <ip:port> ...`; no argument = every phone adb lists; `-Pair <ip:port> -Code <code>`
+  pairs a phone never paired with this PC first). The debug APK with the room's track and the Riff fix installed on
+  the Galaxy A10 (192.168.1.127) and A53 (192.168.1.29); a third phone (another Galaxy A10, 192.168.1.156) paired by the user and installed the same day.
+- 2026-12-06 (6.12.6.6): the online Jam's room code is **"fraug" by default** (a `?room=` link still wins; the last
+  room entered no longer does).
+- 2026-12-06 (6.12.6.6): `android.ps1` also builds: `-Build` (web build + cap sync + debug APK, then installed on
+  every phone adb lists, or the IP:ports given; USB serials too), `-Release` (the signed AAB for Play, nothing
+  installed), `-NoWeb`; gradle gets one retry (its first run after a web build failed twice that day, then passed when
+  run again). Release AAB 6.12.6.6 built (versionCode 6120606) and uploaded to Play by the user the same day.

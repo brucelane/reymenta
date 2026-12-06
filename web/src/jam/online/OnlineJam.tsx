@@ -29,6 +29,7 @@ const RoomSong = lazy(() => import('./RoomSong'));
 const BASE = isNativeApp ? 'https://live.brucelane.fr' : '';
 const API = `${BASE}/api/jamjoin`;
 const ROOM_KEY = 'reymenta:jamroom';
+const DEFAULT_ROOM = 'fraug';
 /** strudel-flow's "Send to jam" is accepted from these origins only */
 const FLOW_ORIGINS = [new URL(DEFAULT_FLOW_URL).origin, 'https://app.videodromm.com', 'http://localhost:5174'];
 
@@ -88,8 +89,9 @@ type Phase = 'lobby' | 'connecting' | 'playing' | 'full' | 'closed' | 'ended' | 
 function initialRoom(): string {
   const q = cleanRoom(new URLSearchParams(location.search).get('room') ?? '');
   if (ROOM_RE.test(q)) return q;
-  try { const s = cleanRoom(localStorage.getItem(ROOM_KEY) ?? ''); if (ROOM_RE.test(s)) return s; } catch { /* blocked */ }
-  return '';
+  // "fraug" by default (2026-12-06, the user): everyone lands in the meeting's room unless a link names another one
+  // (the last room entered, still saved under ROOM_KEY, no longer wins over it)
+  return DEFAULT_ROOM;
 }
 
 interface Session { room: OnlineRoom; ws: WebSocket; synth: JamSynth; timers: number[]; now: () => number }
