@@ -4,7 +4,7 @@
 // (string, fret, finger per note) is always recomputed by fretBass, never trusted from a file.
 // Pure functions, no DOM: test/workshop.test.ts.
 import {
-  computeBars, fretBass, STEPS_PER_BEAT, TUNINGS,
+  computeBars, fretTabData, tabShift, STEPS_PER_BEAT, TUNINGS,
   type AlsNote, type AlsSong, type Bar, type NoteOverride, type TabData, type TabNote, type TuningName,
 } from '../../../src/core/songGrid';
 import type { TabMsg } from '../../../src/room/protocol';
@@ -33,13 +33,14 @@ export function newTab(o: { source: string; tempo: number; beatsPerBar?: number;
     source: o.source, tempo: o.tempo, locators: [], tracks: { tabbass: [] }, clipStarts: [0], audioFile: '', audioStart: 0,
     cycleBeats: bpb, ...(bpb !== 4 ? { barBeats: [bpb] } : {}),
   };
-  return refresh({ version: 1, source: o.source, tuning: o.tuning ?? 'EADG', overrides: {}, song, tab: [], bars: o.bars ?? 4 });
+  // octave 0: the notes are written as played (no auto shift for a tab made here)
+  return refresh({ version: 1, source: o.source, tuning: o.tuning ?? 'EADG', overrides: {}, song, tab: [], bars: o.bars ?? 4, octave: 0 });
 }
 
 /** Recomputed frets/fingers (the `tab` field) and the bar count. */
 export function refresh(t: WTab): WTab {
-  const notes = t.song.tracks.tabbass ?? [];
-  const tab = fretBass(notes, t.tuning, t.overrides).map(({ beat, dur, key, string, fret, finger }) => ({ beat, dur, key, string, fret, finger }));
+  // the octave shift saved by the WebApp (absent = its auto fit), so the frets match the Track pane's
+  const tab = fretTabData(t).map(({ beat, dur, key, string, fret, finger }) => ({ beat, dur, key, string, fret, finger }));
   const next: WTab = { ...t, tab };
   next.bars = Math.max(1, t.bars ?? 0, rawBars(next).length);
   return next;
@@ -47,7 +48,7 @@ export function refresh(t: WTab): WTab {
 
 /** The computed tab with every field (playedKey, overrides...), same order as the notes. */
 export function fretted(t: WTab): TabNote[] {
-  return fretBass(t.song.tracks.tabbass ?? [], t.tuning, t.overrides);
+  return fretTabData(t);
 }
 
 const rawBars = (t: WTab): Bar[] => ((t.song.tracks.tabbass ?? []).length || t.song.barBeats?.length ? computeBars(t.song) : []);
@@ -78,7 +79,7 @@ const entries = (t: WTab): Entry[] => (t.song.tracks.tabbass ?? []).map((note, i
 function withEntries(t: WTab, list: Entry[], extra: Partial<WTab> = {}): WTab {
   const sorted = list.map((e, i) => ({ ...e, i })).sort((a, b) => a.note.beat - b.note.beat || a.note.key - b.note.key || a.i - b.i);
   const overrides: Record<number, NoteOverride> = {};
-  sorted.forEach((e, i) => { if (e.ov && (e.ov.string !== undefined || e.ov.finger !== undefined)) overrides[i] = e.ov; });
+  sorted.forEach((e, i) => { if (e.ov && (e.ov.string !== undefined || e.ov.finger !== undefined || e.ov.octave)) overrides[i] = e.ov; });
   return refresh({ ...t, ...extra, overrides, song: { ...t.song, ...extra.song, tracks: { ...t.song.tracks, tabbass: sorted.map((e) => e.note) } } });
 }
 
@@ -97,7 +98,7 @@ export function setNote(t: WTab, n: { beat: number; string: number; fret: number
   const at = noteAt(t, beat, string);
   const list = entries(t).filter((_, i) => i !== at);
   const vel = at >= 0 ? (t.song.tracks.tabbass ?? [])[at].vel : 100;
-  list.push({ note: { beat: r4(beat), dur: r4(dur), key: TUNINGS[t.tuning][string] + fret, vel }, ov: { string } });
+  list.push({ note: { beat: r4(beat), dur: r4(dur), key: TUNINGS[t.tuning][string] + fret - 12 * tabShift(t), vel }, ov: { string, base: tabShift(t) } });
   return withEntries(t, list);
 }
 
@@ -230,7 +231,10 @@ export function validateTab(raw: unknown): WTab | string {
       const o: NoteOverride = {};
       if (num(v.string, 0, 3) && Number.isInteger(v.string)) o.string = v.string;
       if (num(v.finger, 1, 4) && Number.isInteger(v.finger)) o.finger = v.finger;
-      if (o.string !== undefined || o.finger !== undefined) overrides[i] = o;
+      // the WebApp's octave edits and the shift they were made with (2026-12-06)
+      if (num(v.octave, -3, 3) && Number.isInteger(v.octave) && v.octave) o.octave = v.octave;
+      if (num(v.base, -4, 4) && Number.isInteger(v.base)) o.base = v.base;
+      if (o.string !== undefined || o.finger !== undefined || o.octave) overrides[i] = o;
     }
   }
   const source = str(raw.source, 200) ? raw.source : 'workshop';
@@ -246,5 +250,6 @@ export function validateTab(raw: unknown): WTab | string {
   if (num(s.cycleBeats, 0.5, 64)) song.cycleBeats = s.cycleBeats;
   if (Array.isArray(s.barBeats) && s.barBeats.length && s.barBeats.length <= 16 && s.barBeats.every((b) => num(b, 0.5, 64))) song.barBeats = s.barBeats as number[];
   const bars = num(raw.bars, 1, 10000) ? Math.round(raw.bars) : undefined;
-  return refresh({ version: 1, source, tuning: raw.tuning, overrides, song, tab: [], ...(bars ? { bars } : {}) });
+  const octave = num(raw.octave, -4, 4) && Number.isInteger(raw.octave) ? raw.octave : undefined;
+  return refresh({ version: 1, source, tuning: raw.tuning, overrides, song, tab: [], ...(bars ? { bars } : {}), ...(octave !== undefined ? { octave } : {}) });
 }

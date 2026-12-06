@@ -78,6 +78,8 @@ export function App() {
   // Show (the audience page) or Workshop, the last choice remembered
   const [mode, setModeState] = useState<AppMode>(initialMode);
   const setMode = (m: AppMode) => { setModeState(m); try { localStorage.setItem(MODE_KEY, m); } catch { /* blocked */ } };
+  // the start screen's "Write a riff" opens the Workshop on its Riff screen (2026-12-06)
+  const [riffStart, setRiffStart] = useState(false);
   // the online Jam (2026-11-26): from home, players' browsers play together (jam/online); ?jam=online opens it
   const [online, setOnlineState] = useState(() => new URLSearchParams(location.search).get('jam') === 'online');
   const setOnline = (on: boolean) => {
@@ -234,7 +236,7 @@ export function App() {
   if (!joined && mode === 'workshop') {
     return (
       <Suspense fallback={<main className="join"><p className="tagline">…</p></main>}>
-        <Workshop lang={lang} langSwitch={langSwitch} onHome={() => setMode('show')} />
+        <Workshop lang={lang} langSwitch={langSwitch} onHome={() => { setRiffStart(false); setMode('show'); }} start={riffStart ? 'riff' : undefined} />
       </Suspense>
     );
   }
@@ -257,6 +259,7 @@ export function App() {
         <button className="workshop-btn jam-btn" onClick={() => { jamModeRef.current = true; setJamMode(true); void join(); }}>{t.jam}</button>
         <button className="workshop-btn" onClick={() => setOnline(true)}>{t.onlineJam}</button>
         <button className="workshop-btn" onClick={() => setMode('workshop')}>{t.workshop}</button>
+        <button className="workshop-btn" onClick={() => { setRiffStart(true); setMode('workshop'); }}>{t.riff}</button>
         <p className="small">{t.privacy}</p>
         <p className="small">
           <a href="https://assets.batchass.fr/reymenta/privacy.html" target="_blank" rel="noreferrer">{t.privacyLink}</a>

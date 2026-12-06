@@ -5,7 +5,7 @@
 // the audience server answers and plays this track (GET /api/tabclock, polled every second). A port of the WebApp's
 // Track pane views (AlsTab, DrumTab, LaneTab) to one lane renderer; the models are the WebApp's (src/core, synced).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { computeBars, fretBass, noteName, type TabNote, type TuningName, STRING_NAMES } from '../../../src/core/songGrid';
+import { computeBars, fretTabData, noteName, type TabNote, type TuningName, STRING_NAMES } from '../../../src/core/songGrid';
 import { foldBars, foldGroups, foldPlace, type FoldGroup, type OuterFold } from '../../../src/core/tabFold';
 import { drumFoldNotes, drumHits, drumLevel, drumRows } from '../../../src/core/drumTab';
 import { fretGuitar, GUITAR_STRING_NAMES, type GuitarTuning } from '../../../src/core/guitarTab';
@@ -181,7 +181,8 @@ export function PartsView({ lang, folder, tab, clock, sources, code }: {
     }
     // the bass: the tab's own fingering (its tuning and edits)
     const tuning = (tab.tuning as TuningName) ?? 'EADG';
-    const f = fretBass(song.tracks.tabbass ?? [], tuning, tab.overrides ?? {});
+    // with the octave shift the WebApp saved (absent = its auto fit)
+    const f = fretTabData({ song, tuning, overrides: tab.overrides ?? {}, octave: (tab as { octave?: number }).octave });
     const names = STRING_NAMES[tuning];
     return {
       lanes: [3, 2, 1, 0].map((s) => ({ label: names[s] })),

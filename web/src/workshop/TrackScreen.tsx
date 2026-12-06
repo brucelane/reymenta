@@ -27,9 +27,11 @@ const PartsView = lazy(() => import('./PartsView'));
 
 const BPB = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 7.5, 8, 9, 12];
 
-export function TrackScreen({ t, lang, lib, folder, cat, setLib, update, fretboard, deleted }: {
+export function TrackScreen({ t, lang, lib, folder, cat, setLib, update, fretboard, deleted, editRiff }: {
   t: WTexts; lang: Lang; lib: Library; folder: string; cat?: Catalogue; setLib: (l: Library) => void;
   update: (f: (l: Library) => Library) => void; fretboard: () => void; deleted: () => void;
+  /** a track made in the Riff screen: open it there again */
+  editRiff?: () => void;
 }) {
   const track = lib.tracks.find((x) => x.folder === folder);
   const tab = lib.tabs[folder];
@@ -104,6 +106,7 @@ export function TrackScreen({ t, lang, lib, folder, cat, setLib, update, fretboa
           </select>
         </label>
       </div>
+      {editRiff && <button className="ws-link" onClick={editRiff}>{lang === 'fr' ? 'Modifier le riff' : 'Edit the riff'}</button>}
       <button className="ws-link" onClick={fretboard}>{t.fretboard}: {PITCH_NAMES[tonality.root]} {MODES[tonality.mode].label}</button>
 
       <h2>{t.tab}</h2>

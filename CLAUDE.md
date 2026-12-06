@@ -470,3 +470,25 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   `mixSt` (not only with a mix line): the gain is read when the notes are queried (mix line levels/mutes + the live
   Mute/Solo, a live solo replacing the line's), so a tap acts at once; the practice pattern (`playRaw`) isn't mixed.
   The song bar loads the Strudel chunk with a track that has a patch, and feeds the bass tab's clock while it plays.
+- 2026-12-06 (6.12.6.1-6.12.6.3): **the WebApp's bass octave shift** (`pnpm sync-core`): the Track pane now moves a
+  converted bass line (Live's audio-to-MIDI writes it an octave or two high) onto the low string and saves the shift
+  as `TabData.octave`; `tabEdit.ts` (`refresh`, `fretted`) and `PartsView.tsx` fret with core `fretTabData` (the saved
+  shift, else the same auto fit), `validateTab` keeps `octave` and the edits' `octave`/`base`, a tab made here is
+  `octave: 0` and `setNote` writes the key as played whatever the shift (`base` = the shift). **The Riff screen**
+  (the user: "a piano roll / tablature / drums, live and offline, to write a one measure lick/riff/drum part, a +
+  button adding a measure with the first measure's notes copied; saved in a setlist/track of their own, not BR, RM,
+  BA, ZE"): `web/src/workshop/riff.ts` (pure: `Riff` = bpm, bars (1-16), tuning, bass notes with strings, keys notes
+  (chords), keys sound, a DrumTab; `addRiffBar` copies bar 1 to the end, `setBass` one note at a time, `toggleKey`,
+  `riffCode` = `setcpm(bpm/4)` + `stack(note("<[bar] [bar]>")...)` per lane, the bass `.color("bass")` so the
+  Workshop's bass sound applies, drums through `drumExpression`; `RESERVED_PROJECTS` BR RM BA ZE BL SO (BL and SO
+  added: also the artists'), `validateRiff`) and `RiffScreen.tsx` (lazy: Bass | Keys | Drums, a fret row 0-12 with
+  6-9 and 10-12 dimmer (the user plays 0-5, sometimes up to 9), lengths, 24-key piano roll with octave buttons and a
+  sound, kits; Play loops it with `playRaw` (owner `riff`, restarted on each edit while playing), a playhead; the
+  draft kept in localStorage `ws:riffDraft`; Save = title + one of my setlists whose project isn't reserved, or a new
+  one with a project). `library.ts`: `riffs: {<folder>: Riff}` (validated, saved, exported, merged with the track),
+  `addSetlist(lib, title, project)`, `ownSetlists`, `saveRiff` (a track, its bass tab, drum tab, patch and riff;
+  saved again = the same track). Opened from the Workshop menu (first entry), the start screen ("Write a riff",
+  `Workshop start="riff"`) and a riff's track ("Edit the riff"). Works offline and on the show Wi-Fi alike (all on
+  the phone). Tests `test/riff.test.ts` (4, the patch through Strudel's transpiler and queried) + workshop (+1),
+  109/109; clicked through in headless Edge at 390 px (frets, +, play with the playhead, BR refused, saved, Edit the
+  riff), no errors. Not tried on the phone or by ear yet; no new APK built.

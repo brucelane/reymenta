@@ -71,7 +71,7 @@ export async function loadLibrary(): Promise<Library> {
 export const saveLibrary = (lib: Library) =>
   saveText('library', JSON.stringify({
     app: lib.app, version: lib.version, setlists: lib.setlists, tracks: lib.tracks, tabs: lib.tabs,
-    patches: lib.patches, drums: lib.drums, hydra: lib.hydra, sketches: lib.sketches, originals: lib.originals,
+    patches: lib.patches, drums: lib.drums, hydra: lib.hydra, sketches: lib.sketches, originals: lib.originals, riffs: lib.riffs,
   }));
 
 /** Saves a file to the device: an <a download> with a Blob (browsers; inside the Android app's WebView it may do nothing). */

@@ -8,13 +8,15 @@
 // - a Hydra sketch = <folder>.hydra.js (Hydra code, step 5), and free sketches (hydra.ts Sketch, not tied to a track);
 // - the whole library = {app: "videodromm-library", version: 1, setlists, tracks, tabs: {<folder>: TabData},
 //   patches: {<folder>: code}, drums: {<folder>: DrumTab}, hydra: {<folder>: code}, sketches: [Sketch]}
-//   (patches, drums, hydra and sketches optional: older files have none).
+//   (patches, drums, hydra and sketches optional: older files have none);
+// - a riff = riff.ts Riff (2026-12-06), `riffs: {<folder>: Riff}`: what the Riff screen edits again.
 // Everything imported is untrusted: validated here (types, sizes, string lengths). Pure functions, no DOM.
 import { isModeName } from '../../../src/core/scales';
 import { validateDrumTab, type DrumTab } from './drums';
+import { isReservedProject, riffCode, validateRiff, type Riff } from './riff';
 import { MAX_SKETCHES, validateHydra, validateSketch, type Sketch } from './hydra';
 import { validatePatch } from './patch';
-import { isTuning, newTab, validateTab, type WTab } from './tabEdit';
+import { isTuning, newTab, refresh as refreshTab, validateTab, type WTab } from './tabEdit';
 
 export interface TrackRef { title: string; folder: string }
 export interface Setlist { name: string; title: string; project: string; tracks: TrackRef[] }
@@ -53,6 +55,8 @@ export interface Library {
   hydra: Record<string, string>;
   /** free Hydra sketches (not tied to a track) */
   sketches: Sketch[];
+  /** riffs written in the Riff screen, by folder (the track's tab, drums and patch were made from them) */
+  riffs: Record<string, Riff>;
   /** the public catalogue's patch as it was copied, for "revert to the original" (kept on the phone, not exported) */
   originals: Record<string, string>;
 }
@@ -61,7 +65,7 @@ export const LIBRARY_APP = 'videodromm-library';
 export const MAX_FILE_BYTES = 32 * 1024 * 1024;
 const MAX_ITEMS = 5000;
 
-export const emptyLibrary = (): Library => ({ app: LIBRARY_APP, version: 1, setlists: [], tracks: [], tabs: {}, patches: {}, drums: {}, hydra: {}, sketches: [], originals: {} });
+export const emptyLibrary = (): Library => ({ app: LIBRARY_APP, version: 1, setlists: [], tracks: [], tabs: {}, patches: {}, drums: {}, hydra: {}, sketches: [], originals: {}, riffs: {} });
 
 // ---------------------------------------------------------------- validation
 
@@ -178,6 +182,13 @@ export function validateLibrary(raw: unknown): { library: Library; skipped: numb
       else lib.hydra[folder] = v;
     }
   }
+  if (obj(raw.riffs)) {
+    for (const [folder, r] of Object.entries(raw.riffs).slice(0, MAX_ITEMS)) {
+      const v = isFolder(folder) ? validateRiff(r) : 'bad folder';
+      if (typeof v === 'string') skipped++;
+      else lib.riffs[folder] = v;
+    }
+  }
   for (const s of (Array.isArray(raw.sketches) ? raw.sketches.slice(0, MAX_SKETCHES) : [])) {
     const v = validateSketch(s);
     if (typeof v === 'string' || lib.sketches.some((x) => x.id === v.id)) skipped++;
@@ -231,7 +242,7 @@ const stable = (v: unknown): unknown =>
 const same = (a: unknown, b: unknown) => JSON.stringify(stable(a)) === JSON.stringify(stable(b));
 
 /** What travels with a track: its tab, patch, drum tab and Hydra sketch (each optional). */
-const PARTS = ['tabs', 'patches', 'drums', 'hydra'] as const;
+const PARTS = ['tabs', 'patches', 'drums', 'hydra', 'riffs'] as const;
 type Part = (typeof PARTS)[number];
 /** an incoming part that would overwrite a different one of mine */
 const partDiffers = (lib: Library, incoming: Partial<Library>, folder: string, k: Part) => {
@@ -280,7 +291,7 @@ export function merge(lib: Library, incoming: Partial<Library>, choice: MergeCho
   const out: Library = {
     ...lib, setlists: [...lib.setlists], tracks: [...lib.tracks],
     tabs: { ...lib.tabs }, patches: { ...lib.patches }, drums: { ...lib.drums }, hydra: { ...lib.hydra },
-    sketches: [...lib.sketches], originals: { ...lib.originals },
+    sketches: [...lib.sketches], originals: { ...lib.originals }, riffs: { ...lib.riffs },
   };
   let added = 0, replaced = 0, renamed = 0;
   const rename = new Map<string, string>();
@@ -419,6 +430,7 @@ export function deleteTrack(lib: Library, folder: string): Library {
   const without = <T,>(m: Record<string, T>) => { const c = { ...m }; delete c[folder]; return c; };
   return {
     ...lib, tabs: without(lib.tabs), patches: without(lib.patches), drums: without(lib.drums), hydra: without(lib.hydra),
+    riffs: without(lib.riffs),
     originals: without(lib.originals),
     tracks: lib.tracks.filter((t) => t.folder !== folder),
     setlists: lib.setlists.map((s) => ({ ...s, tracks: s.tracks.filter((r) => r.folder !== folder) })),
@@ -427,10 +439,48 @@ export function deleteTrack(lib: Library, folder: string): Library {
 
 // ---------------------------------------------------------------- setlists
 
-export function addSetlist(lib: Library, title: string): { library: Library; name: string } {
+export function addSetlist(lib: Library, title: string, project = ''): { library: Library; name: string } {
   const clean = oneLine(title, 120) || 'Setlist';
   const name = uniqueName(slug(clean, 'setlist'), (n) => lib.setlists.some((s) => s.name === n));
-  return { library: { ...lib, setlists: [...lib.setlists, { name, title: clean, project: '', tracks: [] }] }, name };
+  const p = oneLine(project, 16);
+  return { library: { ...lib, setlists: [...lib.setlists, { name, title: clean, project: p, tracks: [] }] }, name };
+}
+
+/** My setlists a riff may go into: not the artists' projects (riff.ts RESERVED_PROJECTS). */
+export const ownSetlists = (lib: Library) => lib.setlists.filter((s) => !isReservedProject(s.project));
+
+/**
+ * A riff saved as a track of mine (2026-12-06): new (`title`) or the riff's own track again (`folder`), with its
+ * bass tab, drum tab, Strudel patch and the riff itself; added to my setlist `setlist` (refused for the artists'
+ * projects). Returns the folder, or an error.
+ */
+export function saveRiff(lib: Library, riff: Riff, o: { title: string; setlist?: string; folder?: string }): { library: Library; folder: string } | string {
+  const sl = o.setlist ? lib.setlists.find((s) => s.name === o.setlist) : undefined;
+  if (o.setlist && !sl) return 'no such setlist';
+  if (sl && isReservedProject(sl.project)) return 'reserved';
+  let next = lib;
+  let folder = o.folder && lib.tracks.some((t) => t.folder === o.folder) ? o.folder : '';
+  const title = oneLine(o.title, 120) || 'Riff';
+  if (!folder) {
+    const r = addTrack(lib, title, { bpm: riff.bpm, tuning: riff.tuning });
+    next = r.library;
+    folder = r.track.folder;
+  } else {
+    next = updateTrack(next, folder, { title, bpm: riff.bpm });
+  }
+  // the bass tab: the riff's notes on their strings (octave 0: written as played)
+  let tab = newTab({ source: `${folder}.riff`, tempo: riff.bpm, tuning: riff.tuning, bars: riff.bars });
+  tab = {
+    ...tab,
+    song: { ...tab.song, tracks: { tabbass: riff.bass.map((n) => ({ beat: n.step / 4, dur: n.len / 4, key: n.key, vel: 100 })) } },
+    overrides: Object.fromEntries(riff.bass.map((n, i) => [i, { string: n.string ?? 0, base: 0 }])),
+  };
+  next = setTab(next, folder, refreshTab(tab));
+  next = setDrums(next, folder, riff.drums.bars.some((b) => Object.values(b.hits).some((h) => h?.includes('x'))) ? riff.drums : undefined);
+  next = setPatch(next, folder, riffCode(riff, title));
+  next = { ...next, riffs: { ...next.riffs, [folder]: riff } };
+  if (sl && !sl.tracks.some((r) => r.folder === folder)) next = addToSetlist(next, sl.name, { title, folder });
+  return { library: next, folder };
 }
 
 const editSetlist = (lib: Library, name: string, f: (s: Setlist) => Setlist): Library =>
@@ -463,7 +513,7 @@ export const moveInSetlist = (lib: Library, name: string, index: number, by: -1 
 export const exportLibrary = (lib: Library): string =>
   JSON.stringify({
     app: LIBRARY_APP, version: 1, setlists: lib.setlists, tracks: lib.tracks, tabs: lib.tabs, patches: lib.patches, drums: lib.drums,
-    hydra: lib.hydra, sketches: lib.sketches,
+    hydra: lib.hydra, sketches: lib.sketches, riffs: lib.riffs,
   }, null, 1);
 
 /**
@@ -479,7 +529,7 @@ export function exportWholeTrack(lib: Library, folder: string): string | undefin
   const track: Track = tab ? { ...t, tabFile: `${folder}.tab.json`, tab: { ...t.tab, tuning: tab.tuning } } : t;
   return JSON.stringify({
     app: LIBRARY_APP, version: 1, scope: 'track', setlists: [], tracks: [track], tabs: one(lib.tabs), patches: one(lib.patches),
-    drums: one(lib.drums), hydra: one(lib.hydra), sketches: [],
+    drums: one(lib.drums), hydra: one(lib.hydra), riffs: one(lib.riffs), sketches: [],
   }, null, 1);
 }
 

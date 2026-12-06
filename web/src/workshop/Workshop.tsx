@@ -3,7 +3,7 @@
 // Lazy-loaded by App.tsx, so the Show page doesn't carry it.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 // the WebApp's icons (lucide-react, same version) for the same things: Setlist, Tracks, Fretboard, Hydra, Help...
-import { CircleHelp, Disc3, Download, Gauge, Guitar, ListMusic, Sparkles, Users, Workflow } from 'lucide-react';
+import { CircleHelp, Disc3, Download, Gauge, Guitar, ListMusic, Music, Sparkles, Users, Workflow } from 'lucide-react';
 import { isNativeApp, savedServer } from '../connection';
 import type { Lang } from '../i18n';
 import { ArtistsScreen, AboutScreen } from './Artists';
@@ -36,22 +36,25 @@ const HydraSection = lazy(() => import('./HydraSection'));
 const GroovesScreen = lazy(() => import('./GroovesScreen'));
 // the tuner (2026-11-20), shared with the Show page
 const Tuner = lazy(() => import('../tuner/Tuner'));
+// the riff editor (2026-12-06): bass tab, piano roll, drums
+const RiffScreen = lazy(() => import('./RiffScreen'));
+const riffLabel = (lang: Lang) => (lang === 'fr' ? 'Riff (basse, clavier, batterie)' : 'Riff (bass, keys, drums)');
 
 type Screen =
   | { s: 'home' } | { s: 'setlists' } | { s: 'setlist'; name: string; pub?: boolean } | { s: 'tracks' }
   | { s: 'track'; folder: string } | { s: 'fretboard'; folder?: string } | { s: 'artists' } | { s: 'about' } | { s: 'data' }
-  | { s: 'sketches' } | { s: 'sketch'; id: string } | { s: 'grooves' } | { s: 'tuner' };
+  | { s: 'sketches' } | { s: 'sketch'; id: string } | { s: 'grooves' } | { s: 'tuner' } | { s: 'riff'; folder?: string };
 
 const LAN_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 const bundled = validateArtists(artistsJson);
 
-export default function Workshop({ lang, langSwitch, onHome }: { lang: Lang; langSwitch: React.ReactNode; onHome: () => void }) {
+export default function Workshop({ lang, langSwitch, onHome, start }: { lang: Lang; langSwitch: React.ReactNode; onHome: () => void; start?: 'riff' }) {
   const t = wtexts(lang);
   const [lib, setLib] = useState<Library | undefined>();
   const [saveFailed, setSaveFailed] = useState(false);
   const [cat, setCat] = useState<Catalogue | undefined>();
   const [catDone, setCatDone] = useState(false);
-  const [stack, setStack] = useState<Screen[]>([{ s: 'home' }]);
+  const [stack, setStack] = useState<Screen[]>(() => (start === 'riff' ? [{ s: 'home' }, { s: 'riff' }] : [{ s: 'home' }]));
   const screen = stack[stack.length - 1];
   const go = (s: Screen) => { setStack((st) => [...st, s]); window.scrollTo(0, 0); };
   const back = () => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st));
@@ -142,6 +145,7 @@ export default function Workshop({ lang, langSwitch, onHome }: { lang: Lang; lan
     case 'home':
       body = (
         <nav className="ws-menu">
+          <button onClick={() => go({ s: 'riff' })}><Music aria-hidden />{riffLabel(lang)}</button>
           <button onClick={() => go({ s: 'setlists' })}><ListMusic aria-hidden />{t.setlists}</button>
           <button onClick={() => go({ s: 'tracks' })}><Disc3 aria-hidden />{t.tracks}</button>
           <button onClick={() => go({ s: 'fretboard' })}><Guitar aria-hidden />{t.fretboard}</button>
@@ -174,7 +178,16 @@ export default function Workshop({ lang, langSwitch, onHome }: { lang: Lang; lan
       break;
     case 'track':
       body = <TrackScreen t={t} lang={lang} lib={lib} folder={screen.folder} cat={cat} setLib={setLib} update={update}
-        fretboard={() => go({ s: 'fretboard', folder: screen.folder })} deleted={back} />;
+        fretboard={() => go({ s: 'fretboard', folder: screen.folder })} deleted={back}
+        editRiff={lib.riffs[screen.folder] ? () => go({ s: 'riff', folder: screen.folder }) : undefined} />;
+      break;
+    case 'riff':
+      body = (
+        <Suspense fallback={<p className="ws-dim">{t.loading}</p>}>
+          <RiffScreen key={screen.folder ?? ''} lang={lang} lib={lib} setLib={setLib} folder={screen.folder}
+            openTrack={(folder) => go({ s: 'track', folder })} />
+        </Suspense>
+      );
       break;
     case 'tuner':
       body = <Suspense fallback={<p className="ws-dim">{t.loading}</p>}><Tuner lang={lang} /></Suspense>;
@@ -237,6 +250,7 @@ function screenTitle(s: Screen, t: WTexts, lib?: Library): string {
     case 'track': return lib?.tracks.find((x) => x.folder === s.folder)?.title ?? s.folder;
     case 'fretboard': return t.fretboard;
     case 'tuner': return t.tuner;
+    case 'riff': return s.folder ? lib?.tracks.find((x) => x.folder === s.folder)?.title ?? 'Riff' : 'Riff';
     case 'artists': return t.artists;
     case 'about': return t.about;
     case 'data': return t.data;

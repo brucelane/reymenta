@@ -200,6 +200,30 @@ export const STRING_NAMES: Record<TuningName, string[]> = {
   DADG: ["D", "A", "D", "G"],
 };
 const MAX_FRET = 20;
+
+/**
+ * The octave shift that puts a bass part's lowest note on the low string, and the tuning it needs (2026-12-06, the
+ * user: Live's audio-to-MIDI writes the bass an octave or two high; its lowest note is the open low D (drop D) or the
+ * low E). The lowest note heard at least twice counts (a lone stray note from the conversion doesn't move the part),
+ * but a D or an E (the open low string) up to 4 semitones above it wins: longtomorrow's conversion has four C's (36)
+ * under its D (38), unplayable under the open low D. A D or D# there asks for DADG (EADG can't play under E); notes
+ * left under the low string are folded up by fretBass. Undefined for an empty part.
+ */
+export function bassOctaveFit(notes: { key: number }[]): { octave: number; tuning: TuningName; lowest: number } | undefined {
+  if (!notes.length) return undefined;
+  const count = new Map<number, number>();
+  for (const n of notes) count.set(n.key, (count.get(n.key) ?? 0) + 1);
+  const keys = [...count.keys()].sort((a, b) => a - b);
+  const heard = keys.filter((k) => (count.get(k) ?? 0) >= 2);
+  const first = heard[0] ?? keys[0];
+  const pcOf = (k: number) => ((k % 12) + 12) % 12;
+  const near = heard.filter((k) => k <= first + 4);
+  const lowest = near.find((k) => pcOf(k) === 2) ?? near.find((k) => pcOf(k) === 4) ?? first;
+  // the low string's first octave: D (26) up to C# (37)
+  const octave = Math.floor((TUNINGS.DADG[0] + 11 - lowest) / 12);
+  const pc = pcOf(lowest);
+  return { octave, tuning: pc === 2 || pc === 3 ? "DADG" : "EADG", lowest };
+}
 const OPEN_STRING_COST = 40; // more than any hand move: an open string only when the note has nowhere else
 
 export interface TabNote {
@@ -218,7 +242,21 @@ export interface NoteOverride {
   finger?: number;
   /** played this many octaves away from the set's note (2026-12-01: the D3 of carrousel on the open low D) */
   octave?: number;
+  /** the part's own octave shift (the tab's octave select) when this edit was made (2026-12-06); absent = made
+   * before the auto shift existed: the shift then in use (the track's chosen octave, else 0) */
+  base?: number;
 }
+
+/** An edit's octave from the notes as fretted now (already moved by `shift`): the pitch picked at edit time stays
+ * when the part's shift changes afterwards (longtomorrow, 2026-12-06: "8vb" picks made on the set's octave went
+ * down a second time with the auto -1, E G B landed on the low D at 2 5 9). */
+export function overrideOctave(o: NoteOverride | undefined, shift = 0, legacyBase = 0): number {
+  if (!o || (o.string === undefined && !o.octave)) return 0;
+  return (o.base ?? legacyBase) + (o.octave ?? 0) - shift;
+}
+
+/** Position cost of a fret (2026-12-06, the user: "I usually play frets 0 to 5, sometimes up to 9"). */
+const fretCost = (f: number) => 0.15 * f + (f > 5 ? 1.5 * (f - 5) : 0) + (f > 9 ? 4 * (f - 9) : 0);
 
 const NOTE_NAMES = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
 export const noteName = (key: number) => `${NOTE_NAMES[((key % 12) + 12) % 12]}${Math.floor(key / 12) - 1}`;
@@ -235,7 +273,13 @@ export function fretBass(
   tuning: TuningName,
   overrides: Record<number, NoteOverride> = {},
   /** stretch5: a hand position may cover 5 frets (3 different frets at most); off = 4 frets (the default) */
-  opts: { stretch5?: boolean } = {}
+  opts: {
+    stretch5?: boolean;
+    /** octaves the caller already moved the notes by (the tab's octave select): edits keep their pitch */
+    shift?: number;
+    /** the shift edits without `base` were made with */
+    legacyBase?: number;
+  } = {}
 ): TabNote[] {
   const open = TUNINGS[tuning];
   const low = open[0], high = open[3] + MAX_FRET;
@@ -243,7 +287,9 @@ export function fretBass(
     let k = n.key;
     while (k < low) k += 12;
     while (k > high) k -= 12;
-    k += 12 * (overrides[i]?.octave ?? 0);
+    k += 12 * overrideOctave(overrides[i], opts.shift ?? 0, opts.legacyBase ?? opts.shift ?? 0);
+    // an octave override made before the part itself moved (bassOctaveFit, 2026-12-06) may land under the low string
+    while (k < low) k += 12;
     return { beat: q(n.beat) / STEPS_PER_BEAT, dur: Math.max(1, q(n.dur)) / STEPS_PER_BEAT, key: n.key, playedKey: k };
   });
   const cands = qn.map((n, i) => {
@@ -262,14 +308,14 @@ export function fretBass(
   const openCost = (i: number, c: { f: number }) => (c.f === 0 && cands[i].length > 1 ? OPEN_STRING_COST : 0);
   // Viterbi over candidates; "ref" = fret of the last fretted note on the path.
   type St = { cost: number; ref: number; prev: number };
-  let layer: St[] = cands[0]?.map((c) => ({ cost: 0.15 * c.f + openCost(0, c), ref: c.f || -1, prev: -1 })) ?? [];
+  let layer: St[] = cands[0]?.map((c) => ({ cost: fretCost(c.f) + openCost(0, c), ref: c.f || -1, prev: -1 })) ?? [];
   const back: St[][] = [layer];
   for (let i = 1; i < cands.length; i++) {
     const next: St[] = cands[i].map((c) => {
       let best: St = { cost: Infinity, ref: -1, prev: 0 };
       cands[i - 1].forEach((p, j) => {
         const from = layer[j];
-        let cost = from.cost + 0.15 * c.f + 0.3 * Math.abs(c.s - p.s) + openCost(i, c);
+        let cost = from.cost + fretCost(c.f) + 0.3 * Math.abs(c.s - p.s) + openCost(i, c);
         if (c.f > 0 && from.ref > 0) cost += Math.abs(c.f - from.ref);
         if (cost < best.cost) best = { cost, ref: c.f > 0 ? c.f : from.ref, prev: j };
       });
@@ -289,8 +335,7 @@ export function fretBass(
     const c = cands[i][pick[i]];
     return {
       ...n, string: c.s, fret: c.f, finger: 0,
-      fingerOverridden: false, stringOverridden: overrides[i]?.string !== undefined || !!overrides[i]?.octave,
-    };
+      fingerOverridden: false, stringOverridden: overrides[i]?.string !== undefined || !!overrides[i]?.octave,    };
   });
 
   assignFingers(tab, overrides, opts.stretch5);
@@ -356,6 +401,23 @@ export interface TabData {
   overrides: Record<number, NoteOverride>;
   song: AlsSong;
   tab: { beat: number; dur: number; key: number; string: number; fret: number; finger: number }[];
+  /** octaves the bass notes are moved by before fretting (the Track pane's octave select, 2026-12-06): absent = auto
+   * (bassOctaveFit), so readers (the Reymenta Workshop) fret the notes where the WebApp does */
+  octave?: number;
+}
+
+/** The octave shift a saved tab is fretted with: its own, else the auto fit. */
+export function tabShift(t: Pick<TabData, "song"> & { octave?: number }): number {
+  return t.octave ?? bassOctaveFit(t.song.tracks.tabbass ?? [])?.octave ?? 0;
+}
+
+/** A saved tab's notes fretted as the WebApp's Track pane does (octave shift, edits keeping their pitch). */
+export function fretTabData(t: Pick<TabData, "song" | "tuning" | "overrides"> & { octave?: number }, opts: { stretch5?: boolean } = {}): TabNote[] {
+  const shift = tabShift(t);
+  const notes = t.song.tracks.tabbass ?? [];
+  return fretBass(shift ? notes.map((n) => ({ ...n, key: n.key + 12 * shift })) : notes, t.tuning, t.overrides ?? {}, {
+    ...opts, shift, legacyBase: t.octave ?? 0,
+  });
 }
 
 // ---------------------------------------------------------------- strudel

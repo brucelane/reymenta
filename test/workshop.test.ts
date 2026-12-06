@@ -42,7 +42,7 @@ test('tab editor: notes put, replaced, lengthened, deleted; strings kept as over
   t = setNote(t, { beat: 0, string: 0, fret: 0, dur: 1 }); // open E, before it
   assertValidTab(t);
   assert.deepEqual(t.song.tracks.tabbass.map((n) => n.key), [28, 36]);
-  assert.deepEqual(t.overrides, { 0: { string: 0 }, 1: { string: 1 } });
+  assert.deepEqual(t.overrides, { 0: { string: 0, base: 0 }, 1: { string: 1, base: 0 } });
   // the same key on another string: the override keeps the string chosen
   t = setNote(t, { beat: 2, string: 0, fret: 8, dur: 0.25 });
   assert.equal(t.tab[2].string, 0);
@@ -55,7 +55,7 @@ test('tab editor: notes put, replaced, lengthened, deleted; strings kept as over
   assert.equal(t.song.tracks.tabbass[1].dur, 2);
   t = deleteNote(t, 0);
   assertValidTab(t);
-  assert.deepEqual(t.overrides, { 0: { string: 1 }, 1: { string: 0 } });
+  assert.deepEqual(t.overrides, { 0: { string: 1, base: 0 }, 1: { string: 0, base: 0 } });
   assert.equal(noteAt(t, 0, 0), -1);
 });
 
@@ -260,4 +260,21 @@ test('/api/library: files served read only, paths checked', async () => {
   } finally {
     server.close();
   }
+});
+
+test('a saved tab is fretted with the WebApp\'s octave shift (2026-12-06)', () => {
+  // Live's audio-to-MIDI "D1" (38): auto = an octave down, the low D open
+  const song = { source: 'x', tempo: 100, locators: [], tracks: { tabbass: [38, 38, 45].map((key, i) => ({ beat: i, dur: 1, vel: 100, key })) }, clipStarts: [0], audioFile: '', audioStart: 0 };
+  const auto = validateTab({ version: 1, tuning: 'DADG', overrides: {}, song, tab: [] });
+  assert.ok(typeof auto !== 'string');
+  assert.equal(auto.tab[0].fret, 0);
+  // the saved octave wins: 0 = as the set (the A string's 5th fret for the D)
+  const asSet = validateTab({ version: 1, tuning: 'DADG', overrides: {}, song, tab: [], octave: 0 });
+  assert.ok(typeof asSet !== 'string');
+  assert.equal(asSet.octave, 0);
+  assert.ok(asSet.tab[0].fret > 0);
+  // a note put in the editor is played where it was put, the shift notwithstanding
+  const put = setNote(auto, { beat: 4, string: 1, fret: 3, dur: 1 });
+  const n = put.tab.find((x) => x.beat === 4)!;
+  assert.deepEqual([n.string, n.fret], [1, 3]);
 });
