@@ -214,7 +214,33 @@ export function PartsView({ lang, folder, tab, clock, sources, code }: {
   const place = curBar ? foldPlace(groups, outers, curBar.index) : undefined;
   const curRow = place ? Math.floor(drawn.findIndex((d) => d.bar.index === place.drawn) / perRow) : -1;
   const rowRefs = useRef<(SVGSVGElement | null)[]>([]);
-  useEffect(() => { rowRefs.current[curRow]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [curRow]);
+  // the page follows the playing row only while the player is looking at the tab (2026-12-07: in the online Jam, each
+  // row change pulled the page back up to the tab while buttons below it were being used): it scrolls only when the
+  // row that was playing is still on screen (at the start: the new row is), so a player scrolled away stays there
+  const seen = useRef(new Map<Element, number>());
+  const io = useMemo(() => (typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver((es) => {
+    for (const e of es) seen.current.set(e.target, e.intersectionRatio);
+  }, { threshold: [0, 0.5, 1] })), []);
+  useEffect(() => () => io?.disconnect(), [io]);
+  // (React calls a ref with null then the element on every render, 20 times a second while playing: a null is ignored,
+  // so a row stays observed and keeps its visibility)
+  const observe = (i: number) => (el: SVGSVGElement | null) => {
+    const old = rowRefs.current[i];
+    if (!el || el === old) return;
+    if (old) { io?.unobserve(old); seen.current.delete(old); }
+    rowRefs.current[i] = el;
+    io?.observe(el);
+  };
+  const prevRow = useRef(-1);
+  useEffect(() => {
+    const was = prevRow.current;
+    prevRow.current = curRow;
+    const el = rowRefs.current[curRow];
+    if (!el) return;
+    const ref = was >= 0 ? rowRefs.current[was] : el;
+    const onScreen = !io || (ref ? (seen.current.get(ref) ?? 0) >= 0.5 : false);
+    if (onScreen) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [curRow, io]);
 
   if (!parts.length) return <p className="ws-dim">{T.none}</p>;
   const G = view?.gap ?? 13, LEFT = 30, TOP = 24;
@@ -262,7 +288,7 @@ export function PartsView({ lang, folder, tab, clock, sources, code }: {
             let acc = LEFT;
             for (const d of row) { xs.push(acc); acc += d.bar.beats * PXB; }
             return (
-              <svg key={ri} ref={(el) => { rowRefs.current[ri] = el; }} className="pv-row" viewBox={`0 0 ${acc + 4} ${H}`} style={{ width: `${((acc + 4) / full) * 100}%` }}>
+              <svg key={ri} ref={observe(ri)} className="pv-row" viewBox={`0 0 ${acc + 4} ${H}`} style={{ width: `${((acc + 4) / full) * 100}%` }}>
                 {row.map(({ bar, gi, last, oi, outerLast }, k) => {
                   const bx = xs[k], g = groups[gi], ob = outers[oi];
                   const rep = last && g.reps > 1 ? (place?.group === gi ? `${place.pass}/${g.reps}` : `×${g.reps}`) : '';

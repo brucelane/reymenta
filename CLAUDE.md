@@ -519,3 +519,8 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   every phone adb lists, or the IP:ports given; USB serials too), `-Release` (the signed AAB for Play, nothing
   installed), `-NoWeb`; gradle gets one retry (its first run after a web build failed twice that day, then passed when
   run again). Release AAB 6.12.6.6 built (versionCode 6120606) and uploaded to Play by the user the same day.
+- 2026-12-07 (6.12.7.1): **the Parts view no longer pulls the page up** (online Jam on live.brucelane.fr: each row change
+  scrolled back to the tab while the buttons below it were being used). `PartsView.tsx` follows the playing row only
+  when the row that was playing is at least half on screen (IntersectionObserver on the rows; at the start, the new
+  row): scrolled away = the page stays put; watching the tab = it follows, the jump back on a repeat included. Same
+  in the Workshop's track screen. tsc clean, tests 112/112; not tried on a phone yet. live.brucelane.fr after the push.
