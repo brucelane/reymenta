@@ -2,12 +2,16 @@
 // downloaded and nothing waits for samples. By MIDI channel, as in onlineRoom.ts's config:
 //   10 drums (kick, snare, clap, hats, rim: synthesized), 1 bass (saw, low-pass, drive), 2 keys (two detuned
 //   triangles), 3 lead (square with vibrato), 16 the room's effects (echo, reverb sends).
-// CCs: 74 cutoff, 21 drive, 72 release, 1 vibrato, 20 the drums' filter, 91 echo, 93 reverb (0-127).
+// CCs: 74 cutoff, 21 drive, 72 release, 1 vibrato, 20 the drums' filter, 91 echo, 93 reverb (0-127); on 16, 26 low cut
+// and 27 high cut of bass, keys and lead together (the nanoPAD's X-Y pad, 2026-12-08: the drums stay as they are).
 // Times are AudioContext seconds; onlineJam turns the shared clock into them.
 import type { MidiMsg } from '../../../../src/jam/jam';
 
 const mtof = (n: number) => 440 * 2 ** ((n - 69) / 12);
 const cc01 = (v: number) => Math.min(1, Math.max(0, v / 127));
+/** the X-Y pad's low cut 0..1 -> a high-pass at 20 Hz (none) .. 4 kHz; high cut 0..1 -> a low-pass at 150 Hz .. 20 kHz (open) */
+export const lowCutHz = (v: number) => 20 * 200 ** v;
+export const highCutHz = (v: number) => 150 * (20000 / 150) ** v;
 
 interface Voice { stop: (t: number) => void; start: number }
 
@@ -15,6 +19,8 @@ export class JamSynth {
   readonly ctx: AudioContext;
   private master: GainNode;
   private drumFilter: BiquadFilterNode;
+  private lowCut: BiquadFilterNode;
+  private highCut: BiquadFilterNode;
   private echoSend: GainNode;
   private reverbSend: GainNode;
   private echo: DelayNode;
@@ -33,6 +39,10 @@ export class JamSynth {
     this.master = c.createGain(); this.master.gain.value = 0.8; this.master.connect(comp);
     this.drumFilter = c.createBiquadFilter(); this.drumFilter.type = 'lowpass'; this.drumFilter.frequency.value = 18000;
     this.drumFilter.connect(this.master);
+    // bass, keys and lead go through a high-pass then a low-pass: open (20 Hz, 20 kHz) until the X-Y pad moves
+    this.lowCut = c.createBiquadFilter(); this.lowCut.type = 'highpass'; this.lowCut.frequency.value = 20; this.lowCut.Q.value = 0.9;
+    this.highCut = c.createBiquadFilter(); this.highCut.type = 'lowpass'; this.highCut.frequency.value = 20000; this.highCut.Q.value = 0.9;
+    this.lowCut.connect(this.highCut); this.highCut.connect(this.master);
     // echo: three sixteenths, fed back
     this.echo = c.createDelay(2); this.echo.delayTime.value = (60 / bpm) * 0.75;
     const fb = c.createGain(); fb.gain.value = 0.38;
@@ -82,6 +92,8 @@ export class JamSynth {
     if (channel === 10 && controller === 20) this.drumFilter.frequency.setTargetAtTime(200 * 90 ** v, at, 0.03);
     if (channel === 16 && controller === 91) this.echoSend.gain.setTargetAtTime(v * 0.8, at, 0.05);
     if (channel === 16 && controller === 93) this.reverbSend.gain.setTargetAtTime(v * 0.9, at, 0.05);
+    if (channel === 16 && controller === 26) this.lowCut.frequency.setTargetAtTime(lowCutHz(v), at, 0.03);
+    if (channel === 16 && controller === 27) this.highCut.frequency.setTargetAtTime(highCutHz(v), at, 0.03);
   }
 
   private noteOn(channel: number, note: number, vel: number, t: number): void {
@@ -114,7 +126,7 @@ export class JamSynth {
   }
 
   private send(node: AudioNode, echo = 1, reverb = 1): void {
-    node.connect(this.master);
+    node.connect(this.lowCut);
     if (echo) node.connect(this.echoSend);
     if (reverb) node.connect(this.reverbSend);
   }

@@ -12,6 +12,8 @@ import { editorBars, newTab, noteWarnings, setBeatsPerBar, setTempo, setTuning, 
 import type { WTexts } from './texts';
 // ▶ the whole song + Mute / Solo per instrument, at the top (2026-12-05); its engine loads with a track that has a patch
 import { SongBar } from './SongBar';
+// the nanoPAD: finger drumming in the track's kit, its X-Y pad a low/high cut (2026-12-08)
+import { NanoDrums, kitOfCode } from './NanoDrums';
 
 // Strudel and CodeMirror load only when one of these opens (step 4)
 const StrudelSection = lazy(() => import('./StrudelSection'));
@@ -71,6 +73,7 @@ export function TrackScreen({ t, lang, lib, folder, cat, setLib, update, fretboa
   return (
     <section className="ws-track">
       <SongBar lang={lang} folder={folder} code={lib.patches[folder]} onClock={onClock} />
+      <NanoDrums lang={lang} kit={lib.drums[folder]?.kit ?? kitOfCode(lib.patches[folder])} />
       <div className="ws-form">
         <label>{t.titlePh}<input value={track.title} maxLength={120} onChange={(e) => change({ title: e.target.value })} /></label>
         <label>{t.artist}

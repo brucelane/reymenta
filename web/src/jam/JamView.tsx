@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { JamBeatMsg, JamStateMsg } from '../../../src/room/protocol';
 import type { Lang } from '../i18n';
+import { drumPadFor, useNanoPad, useNanoLastNote, type NanoEvent } from '../nanopad';
 import './jam.css';
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -25,6 +26,7 @@ const TEXTS = {
     hint: 'Les notes partent sur le temps : jouez, tout reste en place.',
     visuals: 'Visuels', visPad: "Piloter l'image", visPadSub: "votre doigt et l'inclinaison du téléphone bougent votre œil et les formes à l'écran",
     visEmo: 'Mon avatar', visEmoSub: "votre dessin monte sur l'écran à chaque appui",
+    nano: 'nanoPAD branché', nanoDrums: 'nanoPAD : choisissez une batterie pour jouer sur ses pads', nanoXY: 'pad X-Y = coupe-bas / coupe-haut',
   },
   en: {
     pick: 'Pick your track', change: 'Change track', closed: "The jam isn't open yet: it starts when the organiser starts it.",
@@ -34,6 +36,7 @@ const TEXTS = {
     hint: 'Notes land on the beat: play, everything stays in time.',
     visuals: 'Visuals', visPad: 'Steer the picture', visPadSub: "your finger and the phone's tilt move your eye and the shapes on the screen",
     visEmo: 'My avatar', visEmoSub: 'your drawing rises on the screen at each tap',
+    nano: 'nanoPAD connected', nanoDrums: 'nanoPAD: pick a drums track to play on its pads', nanoXY: 'X-Y pad = low cut / high cut',
   },
 };
 
@@ -52,6 +55,8 @@ export default function JamView({ lang, state, beat, send, onLeave, onVisual }: 
 }) {
   const t = TEXTS[lang];
   const names = lang === 'fr' ? NAMES_FR : NAMES;
+  const nano = useNanoJam(state, send);
+  const nanoLast = useNanoLastNote();
   if (!state) return <p className="jam-msg">…</p>;
   if (!state.tracks.length) return <section className="jam"><p className="jam-msg">{t.none}</p><button onClick={onLeave}>{t.leave}</button></section>;
   const track = state.mine >= 0 ? state.tracks[state.mine] : undefined;
@@ -65,6 +70,9 @@ export default function JamView({ lang, state, beat, send, onLeave, onVisual }: 
         <Pulse beat={beat} />
         <span className="jam-dim">{state.link ? `${t.link} · ${Math.round(state.bpm)} bpm` : `${t.noLink} ${Math.round(state.bpm)} bpm`}</span>
       </header>
+      {nano.connected && (
+        <p className="jam-dim jam-nano">🎛 {track?.k === 'drums' ? t.nano : t.nanoDrums}{(state.xy ?? -1) >= 0 ? ` · ${t.nanoXY}` : ''}{nanoLast ? ` · ♪ ${nanoLast}` : ''}</p>
+      )}
       {!state.on && <p className="jam-msg">{t.closed}</p>}
       {!track ? (
         <>
@@ -102,7 +110,7 @@ export default function JamView({ lang, state, beat, send, onLeave, onVisual }: 
             <button onClick={() => send({ t: 'jt', k: -1 })}>{t.change}</button>
           </div>
           {track.k === 'notes' && <NotePads track={track} steps={state.steps} names={names} send={send} disabled={!state.on} />}
-          {track.k === 'drums' && track.pads.length > 0 && <DrumPads track={track} send={send} disabled={!state.on} />}
+          {track.k === 'drums' && track.pads.length > 0 && <DrumPads track={track} send={send} disabled={!state.on} ext={nano.down} />}
           {track.clips.length > 0 && (
             <div className="jam-clips">
               <span className="jam-dim">{t.clips}</span>
@@ -145,6 +153,68 @@ function Pulse({ beat }: { beat?: { msg: JamBeatMsg; at: number } }) {
       {[0, 1, 2, 3].map((i) => <i key={i} className={i === n ? (frac < 0.25 ? 'hit' : 'on') : ''} />)}
     </span>
   );
+}
+
+/**
+ * The nanoPAD in the Jam (2026-12-08): its pads play the player's drum track (the pad with the same GM note, else by
+ * position), with their velocity; its X-Y pad moves the jam's "xy" track (low cut, high cut), whatever the player's
+ * track, at most 15 times a second and the neutral position when the finger lifts. Returns the pads it holds (lit).
+ */
+function useNanoJam(state: JamStateMsg | undefined, send: Send): { connected: boolean; down: Set<number> } {
+  const [down, setDown] = useState<Set<number>>(new Set());
+  const held = useRef(new Map<number, number>()); // nanoPAD note -> the track pad it plays
+  const xyLast = useRef(0);
+  const xyTimer = useRef<number | undefined>(undefined);
+  const xyPending = useRef<{ x: number; y: number } | null>(null);
+  const track = state && state.mine >= 0 ? state.tracks[state.mine] : undefined;
+  const trackKey = state ? `${state.mine}` : '';
+  // another track (or none): whatever the nanoPAD holds is released
+  useEffect(() => () => {
+    for (const pad of new Set(held.current.values())) send({ t: 'jn', p: pad, on: 0 });
+    held.current.clear();
+    setDown(new Set());
+  }, [trackKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => window.clearTimeout(xyTimer.current), []);
+  const sendXY = (x: number, y: number, now: boolean) => {
+    xyPending.current = { x, y };
+    const go = () => {
+      xyTimer.current = undefined;
+      const p = xyPending.current;
+      if (!p) return;
+      xyPending.current = null;
+      xyLast.current = performance.now();
+      send({ t: 'jx', x: Math.round(p.x * 1000) / 1000, y: Math.round(p.y * 1000) / 1000 });
+    };
+    const wait = 66 - (performance.now() - xyLast.current);
+    if (now || wait <= 0) { window.clearTimeout(xyTimer.current); go(); }
+    else if (xyTimer.current === undefined) xyTimer.current = window.setTimeout(go, wait);
+  };
+  const connected = useNanoPad((e: NanoEvent) => {
+    if (!state?.on) return;
+    if (e.k === 'xy') {
+      if ((state.xy ?? -1) >= 0) sendXY(e.x, e.y, !e.touch);
+      return;
+    }
+    if (track?.k !== 'drums') return;
+    if (e.on) {
+      const pad = drumPadFor(e.note, e.index, track.pn ?? []);
+      if (pad < 0) return;
+      // the same pad hit again before its note off: end the first so the new hit sounds
+      if (held.current.has(e.note)) send({ t: 'jn', p: held.current.get(e.note)!, on: 0 });
+      held.current.set(e.note, pad);
+      send({ t: 'jn', p: pad, on: 1, v: Math.max(0.05, e.vel) });
+      setDown((d) => new Set(d).add(pad));
+    } else {
+      const pad = held.current.get(e.note);
+      if (pad === undefined) return;
+      held.current.delete(e.note);
+      if (![...held.current.values()].includes(pad)) {
+        send({ t: 'jn', p: pad, on: 0 });
+        setDown((d) => { const n = new Set(d); n.delete(pad); return n; });
+      }
+    }
+  });
+  return { connected, down };
 }
 
 /** Pads with multi-touch: each finger holds its pad until it lifts (pointer capture per finger). */
@@ -210,8 +280,9 @@ function NotePads({ track, steps, names, send, disabled }: {
   );
 }
 
-function DrumPads({ track, send, disabled }: { track: JamStateMsg['tracks'][number]; send: Send; disabled: boolean }) {
-  const { down, props } = usePads(send, disabled);
+function DrumPads({ track, send, disabled, ext }: { track: JamStateMsg['tracks'][number]; send: Send; disabled: boolean; ext?: Set<number> }) {
+  const { down: touched, props } = usePads(send, disabled);
+  const down = ext?.size ? new Set([...touched, ...ext]) : touched;
   return (
     <div className="jam-drums">
       {track.pads.map((name, pad) => (

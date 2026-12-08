@@ -26,6 +26,8 @@ export interface JamTrack {
   voices: number;
   velocity: number;
   color: string;
+  /** the nanoPAD's X-Y pad drives this track's first two knobs (low cut, high cut: 2026-12-08); one track at most */
+  xy: boolean;
 }
 export interface JamConfig {
   title: string;
@@ -93,6 +95,7 @@ export function validateJam(raw: unknown): JamConfig | string {
       octave: int(t.octave, 0, 7, kind === 'notes' ? 3 : 0), octaves: int(t.octaves, 1, 3, 2),
       pads, knobs, clips, voices: int(t.voices, 1, 16, 6), velocity: int(t.velocity, 1, 127, 100),
       color: typeof t.color === 'string' && COLOR.test(t.color) ? t.color : PALETTE[i % PALETTE.length],
+      xy: t.xy === true && knobs.length >= 2 && !tracks.some((x) => x.xy),
     });
   }
   return {

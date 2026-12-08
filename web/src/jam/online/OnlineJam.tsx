@@ -1,7 +1,7 @@
 // The online Jam's screen (2026-11-26): pick or create a room, then play in one of three roles:
 // - Music: the show's JamView (pads, knobs), played by this page's synth with everyone in the room;
 // - Visuals: Hydra code for the room's visuals, shown behind everyone's screen and driven by the room's notes;
-// - Strudel: a Strudel part (typed, or built in strudel-flow and sent here with its "Send to jam" button), played by
+// - Strudel: a Strudel part (typed; strudel-flow is in the Workshop's Grooves menu only since 2026-12-08), played by
 //   every page on the room's shared bar line.
 // Other players' Hydra and Strudel code runs only inside <iframe sandbox="allow-scripts"> pages (web/public/sandbox):
 // an opaque origin that can't read this page, its storage or its connection.
@@ -12,12 +12,11 @@ import { nameFor } from '../../../../src/room/names';
 import { isNativeApp } from '../../connection';
 import { turnstileToken } from '../../turnstile';
 import type { Lang } from '../../i18n';
-import { DEFAULT_FLOW_URL } from '../../workshop/grooves';
 import {
   bestOffset, cleanRoom, MAX_CODE, MAX_PLAYERS, newPlayerId, newRoomCode, OnlineRoom, parsePeerMessage, PRESENCE_MS, ROOM_RE, toNextBar, toWire,
   type ClockSample, type PeerMessage, type Role,
 } from './onlineRoom';
-import { hydraStarter, stripTempo, strudelStarter } from './starters';
+import { hydraStarter, strudelStarter } from './starters';
 import { JamSynth } from './synth';
 import type { JamBeatMsg, JamStateMsg } from '../../../../src/room/protocol';
 import './online.css';
@@ -25,13 +24,13 @@ import './online.css';
 const JamView = lazy(() => import('../JamView'));
 // the room's track: every part's tab and a synced ▶ (2026-12-06)
 const RoomSong = lazy(() => import('./RoomSong'));
+// the drum tab under the drum pads (replaced strudel-flow there, 2026-12-08)
+const DrumGrid = lazy(() => import('./DrumGrid'));
 
 const BASE = isNativeApp ? 'https://live.brucelane.fr' : '';
 const API = `${BASE}/api/jamjoin`;
 const ROOM_KEY = 'reymenta:jamroom';
 const DEFAULT_ROOM = 'fraug';
-/** strudel-flow's "Send to jam" is accepted from these origins only */
-const FLOW_ORIGINS = [new URL(DEFAULT_FLOW_URL).origin, 'https://app.videodromm.com', 'http://localhost:5174'];
 
 const TEXTS = {
   fr: {
@@ -48,10 +47,8 @@ const TEXTS = {
     home: 'Accueil', minutes: (m: number) => `encore ${m} min`,
     roles: { music: '🎹 Musique', visuals: '🌀 Visuels', strudel: '⌨ Strudel' } as Record<Role, string>,
     send: 'Envoyer à la salle', sent: 'Envoyé', wait: 'Attendez deux secondes', long: `Trop long (${MAX_CODE} caractères au plus)`,
-    removePart: 'Retirer ma partie', flow: 'Ouvrir strudel-flow (les blocs)', flowHide: 'Fermer strudel-flow',
-    yourCode: 'Votre partie (le code envoyé à la salle) :', drumsHint: 'Ici, chaque pad joue un son. Pour construire un groove de batterie avec des blocs :',
-    flowHint: 'Construisez un groove avec les blocs, puis « Send to jam » dans le panneau du code : il arrive ici, prêt à envoyer.',
-    flowGot: 'Code reçu de strudel-flow : vérifiez-le, puis « Envoyer à la salle ».',
+    removePart: 'Retirer ma partie',
+    yourCode: 'Votre partie (le code envoyé à la salle) :',
     visualsOn: 'Visuels affichés', visualsOff: 'Visuels masqués',
     visualsHint: 'Votre code devient les visuels de toute la salle (le dernier envoyé gagne).',
     strudelHint: 'Votre partie joue chez tout le monde, calée sur la mesure de la salle. Les parties des autres s’ajoutent à la vôtre.',
@@ -72,10 +69,8 @@ const TEXTS = {
     home: 'Home', minutes: (m: number) => `${m} min left`,
     roles: { music: '🎹 Music', visuals: '🌀 Visuals', strudel: '⌨ Strudel' } as Record<Role, string>,
     send: 'Send to the room', sent: 'Sent', wait: 'Wait two seconds', long: `Too long (${MAX_CODE} characters at most)`,
-    removePart: 'Remove my part', flow: 'Open strudel-flow (the blocks)', flowHide: 'Close strudel-flow',
-    yourCode: 'Your part (the code sent to the room):', drumsHint: 'Here each pad plays one sound. To build a drum groove with blocks:',
-    flowHint: 'Build a groove with the blocks, then "Send to jam" in the code panel: it lands here, ready to send.',
-    flowGot: 'Code received from strudel-flow: check it, then "Send to the room".',
+    removePart: 'Remove my part',
+    yourCode: 'Your part (the code sent to the room):',
     visualsOn: 'Visuals shown', visualsOff: 'Visuals hidden',
     visualsHint: "Your code becomes the whole room's visuals (the latest sent wins).",
     strudelHint: "Your part plays for everyone, on the room's bar line. The others' parts add to yours.",
@@ -112,13 +107,10 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
   const [strudelErr, setStrudelErr] = useState('');
   const [needTap, setNeedTap] = useState(false);
   const [visualsOn, setVisualsOn] = useState(true);
-  // strudel-flow (the blocks) first in the Strudel tab: what players look for there (the user, 2026-11-26)
-  const [flowOpen, setFlowOpen] = useState(true);
   const [, redraw] = useState(0);
   const session = useRef<Session | undefined>(undefined);
   const hydraFrame = useRef<HTMLIFrameElement>(null);
   const strudelFrame = useRef<HTMLIFrameElement>(null);
-  const flowFrame = useRef<HTMLIFrameElement>(null);
   /** what the frames last got (sent again on their "ready") */
   const sentHydra = useRef('');
   const sentStrudel = useRef('');
@@ -163,7 +155,7 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
     }
   };
 
-  // the frames' and strudel-flow's messages: only from those frames (and strudel-flow's origin)
+  // the frames' messages: only from those frames
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       const m = e.data as { type?: string; message?: string; code?: unknown } | null;
@@ -176,11 +168,6 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
         else if (m.type === 'needtap') setNeedTap(true);
         else if (m.type === 'playing') setNeedTap(false);
         else if (m.type === 'error' && session.current?.room.strudel.has(session.current.room.me.id)) setStrudelErr(String(m.message ?? '').slice(0, 300));
-      } else if (e.source && e.source === flowFrame.current?.contentWindow && FLOW_ORIGINS.includes(e.origin)) {
-        if (m.type === 'strudel-flow-code' && typeof m.code === 'string' && m.code.length <= 20000) {
-          setStrudelCode(stripTempo(m.code).slice(0, MAX_CODE));
-          setNote(t.flowGot);
-        }
       }
     };
     window.addEventListener('message', onMsg);
@@ -369,42 +356,16 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
           </section>
         )}
         {role === 'music' && state.mine >= 0 && state.tracks[state.mine]?.k === 'drums' && (
-          <section className="oj-code">
-            <p className="oj-dim">{t.drumsHint} <button className="tab-toggle" onClick={() => { pickRole('strudel'); setFlowOpen(true); }}>{t.roles.strudel}</button></p>
-            {/* strudel-flow right under the drum pads (2026-12-06, the user): build a groove with the blocks, "Send to
-                jam" lands it below, then it plays for the room as this player's Strudel part */}
-            <div className="oj-buttons oj-left">
-              <button className="tab-toggle" onClick={() => setFlowOpen((o) => !o)}>{flowOpen ? t.flowHide : t.flow}</button>
-            </div>
-            {flowOpen && (
-              <>
-                <p className="oj-dim">{t.flowHint}</p>
-                <iframe ref={flowFrame} className="oj-flow" title="strudel-flow" src={DEFAULT_FLOW_URL} allow="autoplay; clipboard-write" />
-                <textarea value={strudelCode} onChange={(e) => setStrudelCode(e.target.value)} spellCheck={false} autoCapitalize="none" autoCorrect="off" rows={4} maxLength={MAX_CODE} />
-                <div className="oj-buttons oj-left">
-                  <button className="big" onClick={() => share('s', strudelCode)}>{t.send}</button>
-                  {s.room.strudel.has(s.room.me.id) && <button className="tab-toggle" onClick={() => share('s', '')}>{t.removePart}</button>}
-                  {note && <span className="oj-dim">{note}</span>}
-                </div>
-                {strudelErr && <p className="warn">{t.errorIn} {strudelErr}</p>}
-              </>
-            )}
-          </section>
+          <Suspense fallback={<p className="small">…</p>}>
+            <DrumGrid lang={lang} bpm={s.room.cfg.bpm} now={s.now} hasPart={s.room.strudel.has(s.room.me.id)}
+              err={strudelErr ? `${t.errorIn} ${strudelErr}` : ''} onSend={(c) => share('s', c)} onRemove={() => share('s', '')} />
+          </Suspense>
         )}
         {role === 'strudel' && (
           <section className="oj-code">
             <p className="oj-dim">{t.strudelHint}</p>
-            {flowOpen && (
-              <>
-                <p className="oj-dim">{t.flowHint}</p>
-                <iframe ref={flowFrame} className="oj-flow" title="strudel-flow" src={DEFAULT_FLOW_URL} allow="autoplay; clipboard-write" />
-              </>
-            )}
-            <div className="oj-buttons oj-left">
-              <button className="tab-toggle" onClick={() => setFlowOpen((o) => !o)}>{flowOpen ? t.flowHide : t.flow}</button>
-            </div>
             <p className="oj-dim">{t.yourCode}</p>
-            <textarea value={strudelCode} onChange={(e) => setStrudelCode(e.target.value)} spellCheck={false} autoCapitalize="none" autoCorrect="off" rows={flowOpen ? 6 : 10} maxLength={MAX_CODE} />
+            <textarea value={strudelCode} onChange={(e) => setStrudelCode(e.target.value)} spellCheck={false} autoCapitalize="none" autoCorrect="off" rows={10} maxLength={MAX_CODE} />
             <div className="oj-buttons oj-left">
               <button className="big" onClick={() => share('s', strudelCode)}>{t.send}</button>
               {s.room.strudel.has(s.room.me.id) && <button className="tab-toggle" onClick={() => share('s', '')}>{t.removePart}</button>}

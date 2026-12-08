@@ -23,6 +23,8 @@ export type PhoneMessage =
   | { t: 'jt'; k: number }
   | { t: 'jn'; p: number; on: 0 | 1; v?: number }
   | { t: 'jk'; k: number; v: number }
+  /** the nanoPAD's X-Y pad (2026-12-08): the jam's "xy" track, x = low cut, y = high cut (0..1) */
+  | { t: 'jx'; x: number; y: number }
   | { t: 'jc'; c: number }
   /** the Jam's visuals (2026-11-28): this phone's vote for a projector scene (index in jam.json "visuals"), -1 none */
   | { t: 'jv'; s: number };
@@ -128,6 +130,10 @@ export function parsePhoneMessage(raw: string): PhoneMessage | undefined {
     case 'jk': {
       const v = num(o.v, 0, 1);
       return typeof o.k === 'number' && Number.isInteger(o.k) && o.k >= 0 && o.k < 8 && v !== undefined ? { t: 'jk', k: o.k, v } : undefined;
+    }
+    case 'jx': {
+      const x = num(o.x, 0, 1), y = num(o.y, 0, 1);
+      return x !== undefined && y !== undefined ? { t: 'jx', x, y } : undefined;
     }
     case 'jc':
       return typeof o.c === 'number' && Number.isInteger(o.c) && o.c >= 0 && o.c < 16 ? { t: 'jc', c: o.c } : undefined;

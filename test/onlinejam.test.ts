@@ -70,8 +70,8 @@ test('two pages: the same note at the same time on both', () => {
   assert.equal(heard[1].at(-1)!.msgs[0].type, 'noteoff');
   assert.ok(heard[1].at(-1)!.at > at);
   // presence: each sees the other on its track
-  assert.deepEqual(a.state().tracks.map((t) => t.p), [1, 1, 0, 0, 0]);
-  assert.deepEqual(b.state().tracks.map((t) => t.p), [1, 1, 0, 0, 0]);
+  assert.deepEqual(a.state().tracks.map((t) => t.p), [1, 1, 0, 0, 0, 0]);
+  assert.deepEqual(b.state().tracks.map((t) => t.p), [1, 1, 0, 0, 0, 0]);
   // a knob: sent on the next tick, as a CC on the track's channel
   a.input({ t: 'jk', k: 0, v: 1 });
   a.tick();
@@ -93,7 +93,7 @@ test('presence: the cap, and quiet players dropped', () => {
 
 test('the online config: drums, bass, keys, lead, space', () => {
   const c = onlineConfig();
-  assert.deepEqual(c.tracks.map((t) => [t.name, t.kind, t.channel]), [['Drums', 'drums', 10], ['Bass', 'notes', 1], ['Keys', 'notes', 2], ['Lead', 'notes', 3], ['Space', 'fx', 16]]);
+  assert.deepEqual(c.tracks.map((t) => [t.name, t.kind, t.channel]), [['Drums', 'drums', 10], ['Bass', 'notes', 1], ['Keys', 'notes', 2], ['Lead', 'notes', 3], ['Space', 'fx', 16], ['Filter', 'fx', 16]]);
 });
 
 test('api/jamjoin: closed in the show window, a token for one group', async () => {
@@ -281,4 +281,13 @@ test('api/jamjoin ping: the server time, no token', async () => {
   await jamjoin(ctx, { query: { ping: '1' }, headers: {} });
   assert.equal(ctx.res?.status, 200);
   assert.ok((ctx.res?.body.now ?? 0) >= t0);
+});
+
+test('the drum tab under the drum pads: a Strudel part that plays its grid (2026-12-08)', async () => {
+  const { drumPart } = await import('../web/src/jam/online/DrumGrid');
+  const { newDrumTab } = await import('../web/src/workshop/drums');
+  assert.equal(drumPart(newDrumTab()), '');
+  const code = drumPart(newDrumTab({ basic: true, kit: 'RolandTR808' }));
+  assert.match(code, /^\/\/ drum tab\n\$: stack\(/);
+  assert.match(code, /\.bank\("RolandTR808"\)$/);
 });

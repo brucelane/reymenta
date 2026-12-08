@@ -8,7 +8,8 @@
 //   given 10 s, so Play never hangs; what failed is listed (loadIssues) and shown. No cache of our own: offline they
 //   play only if the browser kept them.
 // - 1 cycle = 1 bar; a start at bar n plays the pattern shifted with .early(n), the scheduler starting at 0.
-import { aliasBank, evaluate, getAudioContext, getTime, hush, initStrudel, noteToMidi, reify, stack, Hap, Pattern, samples, TimeSpan } from '@strudel/web/web.mjs';
+import { aliasBank, evaluate, getAudioContext, getTime, hush, initStrudel, noteToMidi, reify, stack, superdough, Hap, Pattern, samples, TimeSpan } from '@strudel/web/web.mjs';
+import { xyValue } from './xyFilter';
 // @ts-expect-error plain JS copied from the WebApp (its bassist.d.mts isn't synced): installBassist(core): void
 import { installBassist } from '../../../src/core/bassist.mjs';
 import { fullTrackEnd, patchCpm } from '../../../src/core/strudelLength';
@@ -215,11 +216,44 @@ for (const m of ['srvmidi', 'vis']) {
   if (!(m in Pattern.prototype)) Pattern.prototype[m] = function (this: unknown) { return this; };
 }
 
+// ---------- the nanoPAD's X-Y pad (2026-12-08) ----------
+// A low cut (x) and a high cut (y) on every note that isn't a drum hit, read when the notes are queried (like Mute /
+// Solo): a move acts on the next notes, without evaluating again. Neutral (x 0, y 1) = untouched.
+let xyFilter = { x: 0, y: 1 };
+export const xyFilterState = () => xyFilter;
+export function setXYFilter(x: number, y: number): void {
+  xyFilter = { x: Math.min(1, Math.max(0, x)), y: Math.min(1, Math.max(0, y)) };
+}
+g.__wsXY = (v: unknown) => xyValue(v, xyFilter.x, xyFilter.y);
+const withXY = (code: string) => `${code.replace(/;\s*$/, '')}\n.withValue(globalThis.__wsXY)`;
+
+// ---------- finger drumming on the nanoPAD (2026-12-08) ----------
+/** One drum sound now, over whatever plays: `voice` ("bd", "sd"...) of `kit` (a bank), velocity 0..1. Inside a MIDI
+ *  event there's no tap, so the audio must have been resumed by one before (any Play, or a tap on the page). */
+export function fingerDrum(voice: string, kit: string, vel: number): boolean {
+  try {
+    const ctx = getAudioContext();
+    // asleep, its clock is stopped: a hit queued now would sound with every other one at the first tap (2026-12-08,
+    // the user: "a lot of notes playing at the same time without pressing the pads"), so it's dropped
+    if (ctx.state !== 'running') { void ctx.resume().catch(() => undefined); return false; }
+    void superdough({ s: voice, bank: kit, gain: 0.35 + 0.65 * vel }, ctx.currentTime + 0.005, 0.5).catch(() => { /* a sound the kit lacks */ });
+    return true;
+  } catch { return false; /* engine not ready */ }
+}
+/** Loads a kit's sounds (played silent), so the first hits aren't late. */
+export function warmKit(kit: string, voices: string[]): void {
+  try {
+    const ctx = getAudioContext();
+    if (ctx.state !== 'running') return; // same reason: done again once a tap woke the audio
+    for (const v of voices) void superdough({ s: v, bank: kit, gain: 0 }, ctx.currentTime + 0.05, 0.1).catch(() => undefined);
+  } catch { /* engine not ready */ }
+}
+
 async function evaluateOrThrow(code: string, mixed = true): Promise<unknown> {
   evalError = null;
   lastEval = code;
   lastMixed = mixed;
-  const pattern = await evaluate(withBass(mixed ? withMix(code) : code));
+  const pattern = await evaluate(withXY(withBass(mixed ? withMix(code) : code)));
   if (evalError) {
     const err = evalError;
     evalError = null;

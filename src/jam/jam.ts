@@ -29,9 +29,12 @@ export interface JamStateMsg {
   steps: number[];
   bpm: number;
   link: boolean;
-  tracks: Array<{ n: string; k: string; c: string; pads: string[]; base: number; knobs: string[]; kv: number[]; clips: Array<[number, string]>; p: number }>;
+  /** pn: a drum track's pad notes (GM), for a nanoPAD hit to find its pad (2026-12-08) */
+  tracks: Array<{ n: string; k: string; c: string; pads: string[]; pn?: number[]; base: number; knobs: string[]; kv: number[]; clips: Array<[number, string]>; p: number }>;
   /** the phone's track (-1: none) */
   mine: number;
+  /** the track the nanoPAD's X-Y pad drives (jam.json "xy": true), -1 none */
+  xy?: number;
 }
 /** Server -> jam phones: the beat, each second and on changes (the phones pulse between) */
 export interface JamBeatMsg { t: 'jbeat'; b: number; bpm: number; p: 0 | 1 }
@@ -104,6 +107,17 @@ export class Jam {
     if (!this.open || !p || p.track < 0 || !(v >= 0 && v <= 1)) return;
     if (!this.cfg.tracks[p.track].knobs[knob]) return;
     p.knobs.set(`${p.track}:${knob}`, { v, at: this.now() });
+  }
+
+  /** The nanoPAD's X-Y pad (2026-12-08): the "xy" track's first two knobs (x = low cut, y = high cut, 0..1), whatever
+   *  the player's own track. Averaged with the other players like any knob. */
+  xy(id: string, x: number, y: number): void {
+    const p = this.players.get(id);
+    const ti = this.cfg.tracks.findIndex((t) => t.xy);
+    if (!this.open || !p || ti < 0 || !(x >= 0 && x <= 1) || !(y >= 0 && y <= 1)) return;
+    const at = this.now();
+    p.knobs.set(`${ti}:0`, { v: x, at });
+    p.knobs.set(`${ti}:1`, { v: y, at });
   }
 
   /** A clip launch (index among the track's clips). */
@@ -194,6 +208,7 @@ export class Jam {
       tracks: c.tracks.map((t, ti) => ({
         n: t.name, k: t.kind, c: t.color,
         pads: t.kind === 'drums' ? t.pads.map((p) => p.name) : Array.from({ length: padCount(t, c.mode) }, () => ''),
+        ...(t.kind === 'drums' ? { pn: t.pads.map((p) => p.note) } : {}),
         base: (t.octave + 1) * 12 + c.root,
         knobs: t.knobs.map((k) => k.name),
         kv: t.knobs.map((_, ki) => Math.round((this.knobValue.get(`${ti}:${ki}`) ?? 0.5) * 100) / 100),
@@ -201,6 +216,7 @@ export class Jam {
         p: counts[ti],
       })),
       mine: id ? this.players.get(id)?.track ?? -1 : -1,
+      xy: c.tracks.findIndex((t) => t.xy),
     };
   }
 

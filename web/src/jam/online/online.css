@@ -32,3 +32,15 @@
 .oj-song-pick { display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0; }
 .oj-song-pick select { max-width: 100%; }
 .oj-song .big { font-size: 15px; padding: 8px 14px; }
+
+/* the drum tab under the drum pads (DrumGrid.tsx, 2026-12-08) */
+.dg-wrap { overflow-x: auto; border: 1px solid #2a2a33; border-radius: 10px; padding: 4px; }
+.dg-grid { display: grid; gap: 2px; align-items: center; min-width: max-content; }
+.dg-row { display: contents; }
+.dg-name { font-size: 12px; white-space: nowrap; padding-right: 6px; opacity: 0.85; }
+.dg-name.lacks { opacity: 0.35; }
+.dg-cell { min-width: 22px; height: 26px; padding: 0; border-radius: 4px; background: #15151b; border: 1px solid #22222b; }
+.dg-cell.beat { background: #1b1b24; }
+.dg-cell.bar { border-left: 2px solid #4a4a5a; }
+.dg-cell.on { background: #e5c07b; border-color: #f0d49b; }
+.dg-cell.now { outline: 2px solid #61afef; outline-offset: -2px; }

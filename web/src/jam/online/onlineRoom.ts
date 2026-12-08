@@ -48,6 +48,8 @@ export const ONLINE_JAM_RAW = {
     { name: 'Keys', kind: 'notes', channel: 2, octave: 3, octaves: 2, voices: 4, color: '#98c379', knobs: [{ name: 'Cutoff', cc: 74, value: 0.6 }, { name: 'Release', cc: 72, value: 0.4 }] },
     { name: 'Lead', kind: 'notes', channel: 3, octave: 4, octaves: 2, voices: 2, color: '#61afef', knobs: [{ name: 'Cutoff', cc: 74, value: 0.7 }, { name: 'Vibrato', cc: 1, value: 0.2 }] },
     { name: 'Space', kind: 'fx', channel: 16, color: '#c678dd', knobs: [{ name: 'Echo', cc: 91, value: 0.25 }, { name: 'Reverb', cc: 93, value: 0.3 }] },
+    // the nanoPAD's X-Y pad (2026-12-08): a low cut and a high cut on bass, keys and lead (synth.ts), also on screen
+    { name: 'Filter', kind: 'fx', channel: 16, color: '#56b6c2', xy: true, knobs: [{ name: 'Low cut', cc: 26, value: 0 }, { name: 'High cut', cc: 27, value: 1 }] },
   ],
 };
 
@@ -415,6 +417,7 @@ export class OnlineRoom {
     }
     if (o.t === 'jn' && typeof o.p === 'number') { this.jam.pad(this.me.id, o.p, o.on === 1, typeof o.v === 'number' ? o.v : undefined); return false; }
     if (o.t === 'jk' && typeof o.k === 'number' && typeof o.v === 'number') { this.jam.knob(this.me.id, o.k, o.v); return true; }
+    if (o.t === 'jx' && typeof o.x === 'number' && typeof o.y === 'number') { this.jam.xy(this.me.id, o.x, o.y); return true; }
     return false;
   }
 

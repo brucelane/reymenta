@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Lang } from '../i18n';
 import { STRING_NAMES, TUNINGS, noteName, type TuningName } from '../../../src/core/songGrid';
 import { KITS, isHit, kitHas, setKit, toggleStep, type DrumVoice } from './drums';
+import { NanoDrums } from './NanoDrums';
 import { addSetlist, ownSetlists, saveRiff, type Library } from './library';
 import {
   KEYS_SOUNDS, MAX_RIFF_BARS, RIFF_LENGTHS, STEPS, addRiffBar, bassAt, fretOf, isEmptyRiff, isReservedProject, keyCell,
@@ -171,6 +172,7 @@ export default function RiffScreen({ lang, lib, setLib, folder, openTrack }: {
 
   return (
     <div className="riff">
+      <NanoDrums lang={lang} kit={riff.drums.kit} />
       <div className="ws-seg riff-parts">
         {(['bass', 'keys', 'drums'] as Part[]).map((p) => (
           <button key={p} className={part === p ? 'on' : ''} onClick={() => setPart(p)}>{t[p]}</button>

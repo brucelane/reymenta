@@ -12,6 +12,8 @@ declare module '@strudel/web/web.mjs' {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   export function reify(p: unknown): { fmap(f: (v: unknown) => unknown): any };
   export function stack(...pats: unknown[]): unknown;
+  /** one sound at an AudioContext time (the nanoPAD's finger drumming, strudelEngine.ts) */
+  export function superdough(value: Record<string, unknown>, t: number, duration: number, cps?: number): Promise<unknown>;
   /** Strudel's pattern class (@strudel/core), for src/core/bassist.mjs */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   export const Pattern: { prototype: Record<string, any> };

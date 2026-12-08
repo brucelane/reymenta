@@ -524,3 +524,34 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   when the row that was playing is at least half on screen (IntersectionObserver on the rows; at the start, the new
   row): scrolled away = the page stays put; watching the tab = it follows, the jump back on a repeat included. Same
   in the Workshop's track screen. tsc clean, tests 112/112; not tried on a phone yet. live.brucelane.fr after the push.
+- 2026-12-08 (6.12.8.1): **the Korg nanoPAD** (the user: finger drumming on its pads in the jams and the Workshop, its
+  X-Y pad a low/high pass on the Strudel/synth parts; when it's on the Acer or the Mac). Read by the page through
+  **Web MIDI** (`web/src/nanopad.ts`: Chrome/Edge, localhost or https only; scene 1 = `assets/hardware/nanoPAD.json`:
+  pads 36 38 40 42 44 46 / 39 48 45 43 51 49, X-Y CC 42 x, 43 y, 44 touch). TSWebsocketServer must not open it
+  (Windows: one owner per port). **Jams** (`JamView.tsx` `useNanoJam`, show and online): on a drums track a hit plays
+  the pad with the same GM note (state `pn`), else by position, with its velocity, lit on screen; the X-Y pad sends
+  the new `{t:"jx",x,y}` (15/s at most, neutral x 0 / y 1 when the finger lifts) -> `Jam.xy()` = the knobs of the
+  track marked `"xy": true` (jam.json "Filtre général" CC 26/27; the online jam's new "Filter" track, ch 16 CC 26/27 =
+  a high-pass + low-pass on bass, keys and lead in `synth.ts`, drums untouched), whatever the player's own track.
+  **Workshop** (`NanoDrums.tsx` on the track screen and the Riff screen): pads play the kit (`lib.drums` kit, else the
+  patch's most used `.bank()`, else TR909; GM -> bd sd rim hh oh cp lt mt ht rd cr) at once through `superdough`, kit
+  preloaded; X-Y = `setXYFilter` -> `.withValue(globalThis.__wsXY)` on every evaluation (`xyFilter.ts`: hcutoff /
+  cutoff on non-drum notes, read at query time, a part's own lower cutoff kept). A MIDI event isn't a tap: the page
+  says "tap once for sound" while the audio sleeps. Tests `test/nanopad.test.ts` (7, one through Strudel's
+  transpiler), 119 in all; tsc, build. Not covered: the online jam's other players' Strudel frames (sandboxed).
+  Tried by the user in the Workshop on the Acer: the pads play. Drums playing on their own = the nanoPAD's **HOLD**
+  button left on, not the page. Also fixed: a hit while the audio still slept (no tap yet) was queued and played with
+  all the others at the first tap; `fingerDrum` now drops it and the line says "tap once for sound".
+- 2026-12-08 (6.12.8.2): online Jam, "a kick on the nanoPAD plays a kick + an open hat": the user's nanoPAD itself fires
+  its bottom-right pad (46) softly (velocity 24-36) ~250 ms after a hit on another pad (crosstalk, seen in
+  `logssync/nanopad-acer.txt`). `nanopad.ts` `ghostFilter`: a hit under 48 within 400 ms of a 1.5x harder hit on
+  another pad is dropped with its note off (every screen). The nanoPAD lines show the last note received ("♪ 36",
+  "46 ✕" = a ghost dropped). The jam's pad path checked with the capture's sequence through `OnlineRoom` (plays each
+  hit). Tests 120/120. "Then nothing" after the first hit not reproduced in Node: to watch with the ♪ line.
+- 2026-12-08 (6.12.8.3): **a drum tab replaces strudel-flow in the online Jam** (the user: strudel-flow stays a separate
+  Workshop menu item, "Grooves (strudel-flow)", not linked to the jams). Under the drum pads, `web/src/jam/online/DrumGrid.tsx`
+  (lazy): 16 steps x 11 sounds (named FR/EN, a sound the kit lacks dimmed), 1-4 bars ("+" copies bar 1), drum machine,
+  clear; "Send to the room" = the player's Strudel part (`$: ` + the Workshop's `drumExpression`), so it plays on every
+  page on the room's bar line at the room's tempo; a playhead from the shared clock while it plays; the draft kept
+  (`reymenta:jamdrums`). The Strudel role lost its strudel-flow frame (typed code only) and the page no longer accepts
+  strudel-flow's "Send to jam" messages. Tests 121/121, tsc clean. Not clicked through in a browser yet.

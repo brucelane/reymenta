@@ -279,6 +279,7 @@ function onJam(id: string, msg: ReturnType<typeof parsePhoneMessage>) {
       break;
     case 'jn': jam.pad(id, msg.p, msg.on === 1, msg.v); break;
     case 'jk': jam.knob(id, msg.k, msg.v); break;
+    case 'jx': jam.xy(id, msg.x, msg.y); break;
     case 'jc': jam.clip(id, msg.c); break;
     default: break;
   }

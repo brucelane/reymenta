@@ -239,3 +239,6 @@
 .ws .riff-cell.on.drum { background: #c0392b; border-color: #e05040; }
 .ws .riff-cell.now { outline: 2px solid #f5c542; outline-offset: -2px; }
 .riff-save { gap: 8px; }
+
+/* the nanoPAD line (2026-12-08, NanoDrums.tsx) */
+.ws-nano { margin: 4px 0; color: #56b6c2; }
