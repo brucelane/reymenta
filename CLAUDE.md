@@ -133,7 +133,7 @@ row. The same email list can be ticked on both tracks; the closed track's opt-in
     bass tracks muted, click). Import / export takes an **.als**: its MIDI tracks listed, the bass guessed (name, else
     lowest), the chosen one read as the tab (`alsTab.ts`: renamed "tabbass" in the XML, then core `parseAls`).
     No Drum Rack written: the drums are on GM keys, which Live's kits already follow.
-  - Ableton Link (`src/server/link.ts`, optional): `LINK=1 pnpm server` with `@ktamas77/abletonlink` installed by
+  - Ableton Link (`src/server/link.ts`, optional): `LINK=1 pnpm run server` with `@ktamas77/abletonlink` installed by
     hand (`pnpm add -O`, native build; not installed: the install was blocked in the session), Live's Start Stop Sync
     on. A third tab-clock source in `tabFollow.ts` (Cinder > Live playing > WebApp): Link has no song position, so
     Live's start = bar 1 (`LINK_FROM_BAR`), the folder = the last one Cinder/a WebApp named (`LINK_FOLDER`).
@@ -174,7 +174,7 @@ row. The same email list can be ticked on both tracks; the closed track's opt-in
   `web/public/qr.png` (512 px, served at `/qr.png` after the next deploy) and `assets/images/reymenta-qr.png`
   (1024 px), shown by the new Cinder folder `assets/glsl/reymentaqr` (copy of `qrcode`: `inputImage.fs`, fbo0's
   image = the QR). Made with the `qrcode` npm package (1.5.4, scratch install, not a dependency). Not in the
-  setlist `assets/reymenta.json` yet. The audience server must run (`pnpm server`) for the page to connect.
+  setlist `assets/reymenta.json` yet. The audience server must run (`pnpm run server`) for the page to connect.
 - 2026-11-16: per-phone look: `iAud16..31` = the first 8 phones' own look (x, y; finger while touching, else tilt;
   0.5 = ahead), in join order (= slot order = the eyes' order). `assets/glsl/audiencetest/audience_eyes.glsl`
   `phoneLook()`: eye i follows phone i, eyes beyond 8 the room average (iAud1/2, 7/8). Test in `test/room.test.ts`
@@ -555,3 +555,25 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   page on the room's bar line at the room's tempo; a playhead from the shared clock while it plays; the draft kept
   (`reymenta:jamdrums`). The Strudel role lost its strudel-flow frame (typed code only) and the page no longer accepts
   strudel-flow's "Send to jam" messages. Tests 121/121, tsc clean. Not clicked through in a browser yet.
+- 2026-12-11 (6.12.11.1, on the Dell): **"Tab basse" and "Accordeur" no longer on every room screen** (the user: useless on
+  several). The server tells the phones whether the playing track has a bass tab (`{t:"hastab",on}` with the welcome and
+  when the followed folder changes, `updateHasTab()` in `main.ts`); the header's Bass tab button shows only then, and not
+  on the Jam's visual roles (still shown while the tab is open, to close it). The tuner left the Show/Jam header (phones
+  play pads, no instrument to tune); it stays in the Workshop. Tests 121/121, tsc clean; not tried on a phone. Also:
+  TSWebsocketServer 6.12.11.1 now broadcasts Live's clock (`{"event":"clock"}`, Link + song position,
+  `../studies/time-sync.md`): the audience server reads it instead of its own Link peer since 6.12.11.2 (below).
+- 2026-12-11 (6.12.11.2, on the Dell): **Live's beat from TSWebsocketServer's clock instead of this server's own Link.**
+  `src/server/liveClock.ts`: `parseLiveClock()` reads the relayed `{"event":"clock","from":"live"}` (TSWebsocketServer
+  6.12.11.1: its Link peer + Live's song position, beat 0 = Live's bar 1), `LiveClock` keeps the last one (extrapolated,
+  gone after 5 s). `main.ts`: the Jam's beat grid and pulse use it (Live's bar lines), else the own Link (LINK=1);
+  the tab follows Live's **song bar** (`tabFollow.receiveLink(st, true)`: bar = beat / beats per bar + 1, no more "Live's
+  start = bar 1"); a **stopped Cinder no longer holds the tab while Live plays** (Cinder playing still wins);
+  `/status` has `liveClock`. Start-Dev (both scripts) no longer sets `LINK=1`: one Link peer on the show PC (`link.ts`
+  stays, for `LINK=1` by hand when TSWebsocketServer's clock is off). Test in `test/tabfollow.test.ts` (122/122). Not
+  tried with Live.
+- 2026-12-11 (6.12.11.3, on the Dell): **the jam phones' visuals follow Live's beat.** The Jam's pulse (`jbeat`, once a
+  second) carries `l: 1` when its beat is Live's (TSWebsocketServer's clock, or the own Link). `VisBackground.tsx`
+  `songAt()`: the song's tab clock while it plays (Cinder's song, or Live at its bar once a folder is known), else a
+  fresh Live pulse (under 3 s: iTime/iBeat/iBar/iBpm from Live's beat and tempo, even with no folder known), else the
+  stopped tab clock, else the free 120 bpm clock as before. Tests 122/122 (jam test updated for `l`). Not tried with
+  Live or on a phone.

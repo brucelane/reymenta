@@ -182,7 +182,7 @@ export function PartsView({ lang, folder, tab, clock, sources, code }: {
     // the bass: the tab's own fingering (its tuning and edits)
     const tuning = (tab.tuning as TuningName) ?? 'EADG';
     // with the octave shift the WebApp saved (absent = its auto fit)
-    const f = fretTabData({ song, tuning, overrides: tab.overrides ?? {}, octave: (tab as { octave?: number }).octave });
+    const f = fretTabData({ song, tuning, overrides: tab.overrides ?? {}, octave: (tab as { octave?: number }).octave, stretch5: (tab as { stretch5?: boolean }).stretch5 });
     const names = STRING_NAMES[tuning];
     return {
       lanes: [3, 2, 1, 0].map((s) => ({ label: names[s] })),

@@ -25,6 +25,7 @@ import { validateJam, rootOf } from '../jam/config';
 import { Jam } from '../jam/jam';
 import { VisualVote, parseVisuals } from '../jam/visualVote';
 import { startLink, type LinkPoller } from './link';
+import { LiveClock, parseLiveClock } from './liveClock';
 import { TabFollow } from './tabFollow';
 import { phoneShader } from './phoneShader';
 import { defaultLibraryDir, handleLibrary } from './library';
@@ -105,7 +106,10 @@ function deliver(out: Outgoing[]) {
       else if (cloud && cloudPhones.has(id)) cloud.send(id, m);
     };
     send(msg);
-    if (msg.t === 'welcome') send({ t: 'emojis', on: emojisOn() }); // a phone that joins learns the row's state
+    if (msg.t === 'welcome') {
+      send({ t: 'emojis', on: emojisOn() }); // a phone that joins learns the row's state
+      send({ t: 'hastab', on: hasTab }); // and whether the playing track has a bass tab
+    }
   }
 }
 
@@ -150,8 +154,25 @@ function sendTo(id: string, m: unknown) {
   else if (cloud && cloudPhones.has(id)) cloud.send(id, m);
 }
 
+// The phones' "Bass tab" button (2026-12-11): shown only while the playing track has a tab
+let hasTab = false;
+let hasTabFolder: string | undefined;
+function updateHasTab() {
+  const folder = tabFollow.clock()?.f ?? '';
+  if (folder === hasTabFolder) return;
+  hasTabFolder = folder;
+  let on = false;
+  try { on = !!(folder && tabFollow.tab(folder)); } catch { /* unreadable: no tab */ }
+  if (on === hasTab) return;
+  hasTab = on;
+  const msg = { t: 'hastab', on };
+  for (const ws of sockets.values()) if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+  cloud?.broadcast(msg);
+}
+
 /** The clock (and the tab, when the phone doesn't have this track's yet) to the tab-view phones. */
 function sendTab(only?: string) {
+  updateHasTab();
   const clock = tabFollow.clock();
   if (!clock) return;
   for (const [id, has] of tabPhones) {
@@ -186,13 +207,18 @@ function onVisView(id: string, on: boolean) {
   if (on) { visPhones.set(id, ''); sendVis(id); } else visPhones.delete(id);
 }
 
+// Ableton Live's clock (2026-12-11, liveClock.ts): TSWebsocketServer's {"event":"clock","from":"live"} (its own Link peer
+// + Live's song position). The tab follows Live's bar, the Jam's notes go on Live's beat grid. It replaces this
+// server's own Link peer, which only runs with LINK=1 now (a fallback when TSWebsocketServer's clock is off)
+const liveClock = new LiveClock();
 // Ableton Link (2026-11-20, optional: LINK=1 and the native module, link.ts): the tab follows Live's tempo and start/stop
 let link: LinkPoller | undefined;
 if (process.env.LINK === '1') {
   if (process.env.LINK_FOLDER) tabFollow.linkFolder = process.env.LINK_FOLDER;
   const from = Number(process.env.LINK_FROM_BAR);
   if (from >= 1) tabFollow.linkFromBar = Math.floor(from);
-  void startLink((st) => { if (tabFollow.receiveLink(st)) sendTab(); }).then((r) => {
+  // TSWebsocketServer's clock wins while it comes (it has the song position)
+  void startLink((st) => { if (!liveClock.state() && tabFollow.receiveLink(st)) sendTab(); }).then((r) => {
     if (typeof r === 'string') log(r);
     else { link = r; log('Ableton Link on (the tab follows Live while it plays)'); }
   });
@@ -224,6 +250,9 @@ const jam = jamConfig
         if (delay > 0) setTimeout(send, delay); else send();
       },
       () => {
+        // TSWebsocketServer's clock (Live's song beat: bar lines on Live's), else this server's own Link (LINK=1)
+        const live = liveClock.state();
+        if (live) return { beat: live.beat, bpm: live.bpm, playing: live.playing };
         const st = link?.state();
         return st && st.peers > 0 ? { beat: st.beat, bpm: st.tempo, playing: st.playing } : undefined;
       },
@@ -295,6 +324,13 @@ setInterval(() => {
 }, 100);
 
 function onRelayed(raw: string) {
+  const clock = parseLiveClock(raw);
+  if (clock) {
+    liveClock.receive(clock);
+    const st = liveClock.linkState();
+    if (st && tabFollow.receiveLink(st, true)) sendTab();
+    return;
+  }
   if (tabFollow.receive(raw)) sendTab();
 }
 
@@ -397,7 +433,7 @@ const http = createServer((req, res) => {
       open: showOpen, emojis: { on: emojisOn(), mode: emojiMode, track: cinderFolderName, trackOpens: trackEmojis }, count: room.count, mode: room.mode, cinder: cinder.connected, cloud: cloud ? cloud.link.connected : 'off',
       room: ROOM_NAME, cloudPhones: cloudPhones.size,
       jam: jam ? { open: jam.open, players: jam.count, title: jam.cfg.title, port: jam.cfg.port } : { error: jamError, file: JAM_FILE },
-      tabClock: tabFollow.source ?? 'none', link: link ? { ...link.state(), folder: tabFollow.linkFolder ?? null } : process.env.LINK === '1' ? 'not available' : 'off',
+      tabClock: tabFollow.source ?? 'none', liveClock: liveClock.state() ?? 'none', link: link ? { ...link.state(), folder: tabFollow.linkFolder ?? null } : process.env.LINK === '1' ? 'not available' : 'off',
       aggregates: room.aggregates(Date.now()).slice(0, 16).map((v) => Math.round(v * 1000) / 1000),
     }));
     return;

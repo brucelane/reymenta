@@ -6,6 +6,9 @@
 import { useEffect, useRef } from 'react';
 import type { ShaderMsg } from '../../../src/room/protocol';
 import type { ClockAt } from '../TabView';
+import type { JamBeatMsg } from '../../../src/jam/jam';
+
+export interface BeatAt { msg: JamBeatMsg; at: number }
 
 const SCALE = 1 / 3;
 const FRAME_MS = 1000 / 30;
@@ -30,11 +33,24 @@ void main() {
   fragColor = vec4(hsv(iHue / 360.0 + 0.05 * w, 0.8, clamp(l, 0.0, 1.0)), 1.0);
 }`;
 
-/** where the song is now, from the last clock: seconds and beats (extrapolated while it plays) */
-function songAt(clock: ClockAt | undefined, now: number): { seconds: number; beats: number } {
-  if (!clock || clock.msg.s <= 0) return { seconds: now / 1000, beats: (now / 1000) * 2 };
-  const cycles = clock.msg.c + (clock.msg.p ? ((now - clock.at) / 1000) * clock.msg.s : 0);
-  return { seconds: cycles / clock.msg.s, beats: cycles * BEATS_PER_CYCLE };
+// the jam beat comes once a second: older than this, Live (or the server) went quiet
+const BEAT_FRESH_MS = 3000;
+
+/** Where the song is now: seconds, beats and tempo (extrapolated while it plays). The song's clock while it plays
+ *  (Cinder's song, or Live's at its bar once a folder is known), else Live's beat from the jam's pulse (2026-12-11:
+ *  TSWebsocketServer's clock, also with no folder known), else the song's clock stopped, else a free 120 bpm clock. */
+export function songAt(clock: ClockAt | undefined, beat: BeatAt | undefined, now: number): { seconds: number; beats: number; bpm: number } {
+  const fromClock = (c: ClockAt) => {
+    const cycles = c.msg.c + (c.msg.p ? ((now - c.at) / 1000) * c.msg.s : 0);
+    return { seconds: cycles / c.msg.s, beats: cycles * BEATS_PER_CYCLE, bpm: c.msg.s * 60 * BEATS_PER_CYCLE };
+  };
+  if (clock && clock.msg.s > 0 && clock.msg.p) return fromClock(clock);
+  if (beat && beat.msg.l && beat.msg.p && beat.msg.bpm > 0 && now - beat.at < BEAT_FRESH_MS) {
+    const beats = beat.msg.b + ((now - beat.at) / 60000) * beat.msg.bpm;
+    return { seconds: (beats * 60) / beat.msg.bpm, beats, bpm: beat.msg.bpm };
+  }
+  if (clock && clock.msg.s > 0) return fromClock(clock);
+  return { seconds: now / 1000, beats: (now / 1000) * 2, bpm: 120 };
 }
 
 function compile(gl: WebGL2RenderingContext, fragment: string): WebGLProgram | null {
@@ -55,7 +71,9 @@ function compile(gl: WebGL2RenderingContext, fragment: string): WebGLProgram | n
   return gl.getProgramParameter(prog, gl.LINK_STATUS) ? prog : null;
 }
 
-export default function VisBackground({ shader, clock, hue }: { shader?: ShaderMsg; clock?: ClockAt; hue: number }) {
+export default function VisBackground({ shader, clock, beat, hue }: { shader?: ShaderMsg; clock?: ClockAt; beat?: BeatAt; hue: number }) {
+  const beatRef = useRef(beat);
+  beatRef.current = beat;
   const canvas = useRef<HTMLCanvasElement>(null);
   const clockRef = useRef(clock);
   clockRef.current = clock;
@@ -94,13 +112,12 @@ export default function VisBackground({ shader, clock, hue }: { shader?: ShaderM
       const w = Math.max(1, Math.round(cv.clientWidth * devicePixelRatio * SCALE));
       const h = Math.max(1, Math.round(cv.clientHeight * devicePixelRatio * SCALE));
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; gl.viewport(0, 0, w, h); }
-      const { seconds, beats } = songAt(clockRef.current, now);
+      const { seconds, beats, bpm } = songAt(clockRef.current, beatRef.current, now);
       const pulse = Math.exp(-4 * (beats % 1));
       const res = u('iResolution'); if (res) gl.uniform3f(res, w, h, 1);
       const rs = u('RENDERSIZE'); if (rs) gl.uniform2f(rs, w, h);
       f1('iTime', seconds); f1('TIME', seconds);
       f1('iBeat', beats); f1('iBar', Math.floor(beats / BEATS_PER_CYCLE)); f1('iHue', hueRef.current);
-      const bpm = clockRef.current ? clockRef.current.msg.s * 60 * BEATS_PER_CYCLE : 120;
       f1('iBpm', bpm); f1('iTempoTime', seconds);
       // no audio on the phone: the levels follow the beat (a kick-like pulse low, faster ones higher up)
       f1('iFreq0', 200 * pulse); f1('iFreq1', 140 * Math.exp(-6 * ((beats * 2) % 1)));

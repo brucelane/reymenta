@@ -1,4 +1,4 @@
-// Checks the cloud path end to end, without the SWA: `pnpm tsx scripts/cloud-check.ts` while `pnpm server` runs
+// Checks the cloud path end to end, without the SWA: `pnpm tsx scripts/cloud-check.ts` while `pnpm run server` runs
 // with PUBSUB_CONNECTION_STRING in reymenta/.env. Acts as a phone: makes its own address (as /api/join would),
 // joins the room, says hello through the "in" group, and waits for the server's welcome (REST sendToUser).
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,7 @@ const room = env.ROOM || 'reymenta';
 const id = `check-${Math.random().toString(36).slice(2, 10)}`;
 
 const ws = new WebSocket(clientUrl(ps, id, phoneRoles(room), 600), 'json.webpubsub.azure.v1');
-const timer = setTimeout(() => { console.error('no welcome within 10 s (is pnpm server running with the cloud on?)'); process.exit(1); }, 10000);
+const timer = setTimeout(() => { console.error('no welcome within 10 s (is pnpm run server running with the cloud on?)'); process.exit(1); }, 10000);
 ws.on('open', () => {
   console.log(`connected to ${new URL(ps.endpoint).host} as ${id}, room ${room}`);
   ws.send(JSON.stringify({ type: 'joinGroup', group: `out-${room}` }));

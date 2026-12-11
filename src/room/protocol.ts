@@ -70,6 +70,8 @@ export type ServerMessage =
   | { t: 'rejoin' }
   /** the emoji row shown or hidden (2026-11-17): on when the track Cinder plays opens it, or the operator does */
   | { t: 'emojis'; on: boolean }
+  /** the playing track has a bass tab (2026-12-11): the phone shows its "Bass tab" button only then */
+  | { t: 'hastab'; on: boolean }
   | TabMsg
   | TabClockMsg
   | ShaderMsg

@@ -9,7 +9,7 @@ Design and plans: [`studies/reymenta-audience.md`](../studies/reymenta-audience.
 ## How it works (milestone 1: on the local network)
 
 ```
-phones (https page, pnpm dev) --wss /ws--> audience server (pnpm server, :5191)
+phones (https page, pnpm dev) --wss /ws--> audience server (pnpm run server, :5191)
                                               | the room: places, inputs, emoji -> 32 values 0..1
                                               v
                               TSWebsocketServer (:40088, as a client like the WebApp)
@@ -35,7 +35,7 @@ through Azure Web PubSub instead of the LAN; the room logic (`src/room`) stays t
 
 ```
 pnpm install
-pnpm server        # audience server; finds TSWebsocketServer's ACCESS_TOKEN in ../TSWebsocketServer/.env
+pnpm run server        # audience server; finds TSWebsocketServer's ACCESS_TOKEN in ../TSWebsocketServer/.env
 pnpm dev           # the phone page on this PC: http://localhost:5192
 pnpm dev:phone     # the same over https on the LAN, for phones: https://<this PC's address>:5192
 pnpm bots 30       # 30 simulated phones, to rehearse alone
@@ -69,7 +69,7 @@ audience server joins `in-<room>` and answers each phone through the REST API. L
   `?room=<name>` picks the room (default `demo`), `?join=<base url>` points at another /api/join.
 - The server: `PUBSUB_CONNECTION_STRING` and `ROOM` in `reymenta/.env` (see `.env.example`). `GET /status` shows
   `cloud: true` and the number of cloud phones.
-- Check without the SWA: `pnpm server`, then `pnpm tsx scripts/cloud-check.ts` (a phone through the cloud, waits for
+- Check without the SWA: `pnpm run server`, then `pnpm tsx scripts/cloud-check.ts` (a phone through the cloud, waits for
   its welcome).
 - Tokens are JWTs signed with the access key (`src/cloud/wps.ts`, and the same few lines in `api/join/index.js`):
   no Azure SDK.
@@ -89,7 +89,7 @@ audience server joins `in-<room>` and answers each phone through the REST API. L
 `pnpm buildandroid`: type-check, build, `npx cap sync android`, then opens Android Studio (Run on a phone over
 USB). Capacitor 8, app id `com.videodromm.reymenta`, `http://localhost` scheme + cleartext (LAN). In the app the
 page runs from localhost, so the app finds the audience server by itself (`web/src/discovery.ts`: the
-address found last time, mDNS `_reymenta._tcp` announced by `pnpm server`, then a scan of the phone's /24 on
+address found last time, mDNS `_reymenta._tcp` announced by `pnpm run server`, then a scan of the phone's /24 on
 port 5191, each answer checked with `GET /ping`), with the plugin `plugins/capacitor-lan` copied from the
 WebApp. The join screen shows the address found and lets you type another. The web page doesn't need it.
 Windows: allow Node through the firewall on private networks (mDNS is UDP 5353, the server TCP 5191). Icons and splash: `scripts/make-icons.ps1`

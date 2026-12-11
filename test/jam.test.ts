@@ -87,7 +87,7 @@ test('quantize on the Link beat: a note waits for the next sixteenth', () => {
   jam.pad('a', 0, false);
   assert.ok(sent[1].delay > sent[0].delay); // the note off after its note on
   assert.equal(jam.state().link, true);
-  assert.deepEqual(jam.beat(), { t: 'jbeat', b: 10.1, bpm: 120, p: 1 });
+  assert.deepEqual(jam.beat(), { t: 'jbeat', b: 10.1, bpm: 120, p: 1, l: 1 });
 });
 
 test('knobs: averaged over the phones moving them, sent when the value changes, scaled to min..max', () => {

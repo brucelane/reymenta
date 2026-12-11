@@ -12,7 +12,6 @@ import { debugSensors, demoMotion, requestMotionPermission, startMotion, type Mo
 // the Workshop (studies/reymenta-workshop.md step 3): loaded only when opened, so the Show page stays small
 const Workshop = lazy(() => import('./workshop/Workshop'));
 // the tuner (2026-11-20): its own chunk, loaded when opened
-const Tuner = lazy(() => import('./tuner/Tuner'));
 // the Jam (2026-11-20, studies/reymenta-jam.md): its own chunk
 const JamView = lazy(() => import('./jam/JamView'));
 const VisBackground = lazy(() => import('./jam/VisBackground'));
@@ -40,7 +39,8 @@ export function App() {
   const [emojis, setEmojis] = useState(demoMotion);
   // the bass tab view (2026-11-19): the server sends the playing track's tab and clock only while it's open
   const [tabOpen, setTabOpen] = useState(false);
-  const [tunerOpen, setTunerOpen] = useState(false);
+  // the playing track has a bass tab (server's {t:"hastab"}): the Bass tab button shows only then (2026-12-11)
+  const [hasTab, setHasTab] = useState(false);
   // the Jam: chosen on the start screen (the phone joins the room, then opens the Jam screen)
   const [jamMode, setJamMode] = useState(false);
   // a visual role in the Jam instead of a track (2026-11-28): the Show's touch pad, or the emojis, big
@@ -125,7 +125,7 @@ export function App() {
     stopMotionRef.current = () => {};
     conn.current?.close();
     conn.current = undefined;
-    setTabOpen(false); setTunerOpen(false); setTab(undefined); setClock(undefined); setVisShader(undefined);
+    setTabOpen(false); setHasTab(false); setTab(undefined); setClock(undefined); setVisShader(undefined);
     setJamState(undefined); setJamBeat(undefined); setMe(undefined); setFull(false); setStatus('closed');
     setEmojis(demoMotion);
     setJoined(false);
@@ -159,6 +159,8 @@ export function App() {
           setFull(true);
         } else if (msg.t === 'emojis') {
           setEmojis(msg.on);
+        } else if (msg.t === 'hastab') {
+          setHasTab(msg.on);
         } else if (msg.t === 'tab') {
           setTab(msg);
         } else if (msg.t === 'shader') {
@@ -278,10 +280,10 @@ export function App() {
         <button className="tab-toggle home-btn" onClick={goHome}>{t.home}</button>
         {me ?<>{me.avatar !== undefined && me.avatar >= 0 && <img className="avatar" src={`${import.meta.env.BASE_URL}avatars/${avatarFile(me.avatar)}`} alt="" />}<span className="who"><b className="name" title={t.youAre}>{me.name[lang]}</b></span><span className="place">{t.place(me.slot, me.count)}</span></> : <span>{waiting ? t.waiting : t.joining}</span>}
         {status !== 'open' && me && <span className="warn">{t.reconnecting}</span>}
-        {me && <button className={`tab-toggle${tabOpen ? ' on' : ''}`} onClick={toggleTab}>{t.tab}</button>}
-        {me && <button className={`tab-toggle${tunerOpen ? ' on' : ''}`} onClick={() => setTunerOpen((o) => !o)}>{t.tuner}</button>}
+        {/* 2026-12-11: the bass tab only while the playing track has one, not on the Jam's visual roles (the tuner
+            is in the Workshop only: nobody tunes an instrument with the room's pads) */}
+        {me && (tabOpen || (hasTab && !jamVisual)) && <button className={`tab-toggle${tabOpen ? ' on' : ''}`} onClick={toggleTab}>{t.tab}</button>}
       </header>
-      {tunerOpen && <Suspense fallback={null}><Tuner lang={lang} onClose={() => setTunerOpen(false)} /></Suspense>}
       {full && <p className="warn">{t.full}</p>}
       {status === 'gate-closed' && !me && (
         <p className="warn">{gateOpensAt ? t.gateOpensAt(new Date(gateOpensAt).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })) : t.gateClosed}</p>
@@ -301,7 +303,7 @@ export function App() {
           off whatever the phone does, so say why; shown only where motion matters (the Show, the Jam's touch pad) */}
       {!sensors && (!jamMode || jamVisual === 'pad') && <p className="warn">{window.isSecureContext ? t.sensorsOff : t.sensorsHttp}</p>}
       {debugSensors && <p className="small">sensor {m.src ?? '?'} · tilt {m.tx.toFixed(2)} {m.ty.toFixed(2)} · shake {m.sh.toFixed(2)}</p>}
-      {jamMode && me && <Suspense fallback={null}><VisBackground shader={visShader} clock={clock} hue={hue} /></Suspense>}
+      {jamMode && me && <Suspense fallback={null}><VisBackground shader={visShader} clock={clock} beat={jamBeat} hue={hue} /></Suspense>}
       {jamMode && me && !jamVisual && (
         <Suspense fallback={<p className="small">…</p>}>
           <JamView lang={lang} state={jamState} beat={jamBeat} send={(msg) => {

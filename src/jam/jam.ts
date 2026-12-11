@@ -37,7 +37,9 @@ export interface JamStateMsg {
   xy?: number;
 }
 /** Server -> jam phones: the beat, each second and on changes (the phones pulse between) */
-export interface JamBeatMsg { t: 'jbeat'; b: number; bpm: number; p: 0 | 1 }
+/** `l`: 1 when the beat is Live's (TSWebsocketServer's clock or Link), absent for the config's own tempo (2026-12-11:
+ *  the phones' jam visuals follow it) */
+export interface JamBeatMsg { t: 'jbeat'; b: number; bpm: number; p: 0 | 1; l?: 1 }
 
 const MAX_HOLD_MS = 10000;
 const KNOB_WINDOW_MS = 15000;
@@ -223,7 +225,7 @@ export class Jam {
   /** The beat for the phones' pulse (Link's, else a clock at the config's tempo). */
   beat(): JamBeatMsg {
     const c = this.clock();
-    if (c) return { t: 'jbeat', b: Math.round(c.beat * 1000) / 1000, bpm: Math.round(c.bpm * 100) / 100, p: c.playing ? 1 : 0 };
+    if (c) return { t: 'jbeat', b: Math.round(c.beat * 1000) / 1000, bpm: Math.round(c.bpm * 100) / 100, p: c.playing ? 1 : 0, l: 1 };
     return { t: 'jbeat', b: Math.round(((this.now() / 60000) * this.cfg.bpm) * 1000) / 1000, bpm: this.cfg.bpm, p: 1 };
   }
 

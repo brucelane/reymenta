@@ -67,16 +67,18 @@ export class TabFollow {
 
   /**
    * Link's state (polled by link.ts). True when the clock changed (start, stop, tempo). The song bar = (beat - the
-   * beat Live started on, floored to a bar) / beats per bar + linkFromBar - 1.
+   * beat Live started on, floored to a bar) / beats per bar + linkFromBar - 1. With `songBeat` (TSWebsocketServer's
+   * clock, 2026-12-11) the beat is Live's song position: bar = beat / beats per bar + 1.
    */
-  receiveLink(l: LinkState): boolean {
+  receiveLink(l: LinkState, songBeat = false): boolean {
     const folder = this.linkFolder ?? this.lastFolder;
     if (!folder || !okFolder(folder) || !(l.tempo > 0)) { this.link = undefined; return false; }
     const bb = this.track(folder).tab?.bb ?? 4;
     const before = this.current();
     if (l.playing && !this.linkWasPlaying) this.linkStart = Math.floor(l.beat / bb + 1e-6) * bb;
     this.linkWasPlaying = l.playing;
-    const cycle = Math.max(0, (l.beat - this.linkStart) / bb) + this.linkFromBar - 1;
+    // songBeat (TSWebsocketServer's clock, liveClock.ts): the beat is Live's song position, bar 1 = beat 0
+    const cycle = songBeat ? Math.max(0, l.beat / bb) : Math.max(0, (l.beat - this.linkStart) / bb) + this.linkFromBar - 1;
     const cps = l.tempo / 60 / bb;
     const tempoChanged = !this.link || Math.abs(this.link.cps - cps) > 1e-4;
     this.link = { folder, playing: l.playing, cycle: l.playing ? cycle : this.link?.cycle ?? cycle, cps, at: this.now(), source: 'link' };
@@ -85,12 +87,14 @@ export class TabFollow {
     return before.source !== after.source || before.folder !== after.folder || before.playing !== after.playing || (after.source === 'link' && tempoChanged);
   }
 
-  /** The clock to follow: Cinder's while fresh (8 s: it sends every 3 s when stopped), Live's while it plays, else the
-   *  newest WebApp's. */
+  /** The clock to follow: Cinder's while fresh (8 s: it sends every 3 s when stopped; a stopped Cinder gives way to Live
+   *  playing), Live's while it plays, else the newest WebApp's. */
   private current(): Clock | undefined {
     const t = this.now();
-    if (this.cinder && t - this.cinder.at < 8000) return this.cinder;
-    if (this.link?.playing && t - this.link.at < 2000) return this.link;
+    const live = this.link?.playing && t - this.link.at < 2000 ? this.link : undefined;
+    // a stopped Cinder no longer holds the tab while Live plays (2026-12-11: Live leads the jam; Cinder follows Live too)
+    if (this.cinder && t - this.cinder.at < 8000 && (this.cinder.playing || !live)) return this.cinder;
+    if (live) return live;
     if (this.webapp && t - this.webapp.at < (this.webapp.playing ? 2500 : 8000)) return this.webapp;
     return undefined;
   }

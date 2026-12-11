@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { parsePhoneMessage } from '../src/room/protocol';
 import { TabFollow } from '../src/server/tabFollow';
+import { LiveClock, parseLiveClock } from '../src/server/liveClock';
 
 // a folder with track.json (bpm 120) and a tab: two notes in bar 1, one in bar 2, a section at bar 2
 function assets(): string {
@@ -99,4 +100,23 @@ test('Ableton Link (2026-11-20): the tab starts at bar 1 when Live starts, follo
   t += 9000;
   g.receiveLink({ tempo: 120, beat: 3, playing: true, peers: 1 });
   assert.equal(g.clock()!.c, 8.75);
+});
+
+test("TSWebsocketServer's clock: Live's song beat, a stopped Cinder gives way (2026-12-11)", () => {
+  let t = 1000;
+  const clk = new LiveClock(() => t);
+  assert.equal(parseLiveClock('{"event":"transport","message":"state"}'), undefined);
+  assert.equal(parseLiveClock('{"event":"clock","from":"live","playing":true,"bpm":"x","beat":1}'), undefined);
+  const m = parseLiveClock('{"event":"clock","from":"live","source":"link","playing":true,"bpm":120,"beat":32,"peers":1,"t":5}');
+  assert.ok(m);
+  clk.receive(m!);
+  t += 500; // half a second at 120 bpm: one beat on
+  assert.equal(clk.state()!.beat, 33);
+  // a stopped Cinder on the same folder: Live playing wins the tab, at Live's song bar (beat 33 / 4 = cycle 8.25)
+  const f = new TabFollow(assets(), () => t);
+  f.receive(state({ from: 'cinder', playing: false, folder: 'song', position: 0 }));
+  assert.equal(f.receiveLink(clk.linkState()!, true), true);
+  assert.equal(f.clock()!.c, 8.25);
+  t += 6000; // no message for 6 s: gone
+  assert.equal(clk.state(), undefined);
 });

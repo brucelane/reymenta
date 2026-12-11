@@ -404,6 +404,8 @@ export interface TabData {
   /** octaves the bass notes are moved by before fretting (the Track pane's octave select, 2026-12-06): absent = auto
    * (bassOctaveFit), so readers (the Reymenta Workshop) fret the notes where the WebApp does */
   octave?: number;
+  /** a hand position may stretch over 5 frets (the Track pane's "5 frets", 2026-12-11): absent = 4 frets */
+  stretch5?: boolean;
 }
 
 /** The octave shift a saved tab is fretted with: its own, else the auto fit. */
@@ -412,11 +414,11 @@ export function tabShift(t: Pick<TabData, "song"> & { octave?: number }): number
 }
 
 /** A saved tab's notes fretted as the WebApp's Track pane does (octave shift, edits keeping their pitch). */
-export function fretTabData(t: Pick<TabData, "song" | "tuning" | "overrides"> & { octave?: number }, opts: { stretch5?: boolean } = {}): TabNote[] {
+export function fretTabData(t: Pick<TabData, "song" | "tuning" | "overrides"> & { octave?: number; stretch5?: boolean }, opts: { stretch5?: boolean } = {}): TabNote[] {
   const shift = tabShift(t);
   const notes = t.song.tracks.tabbass ?? [];
   return fretBass(shift ? notes.map((n) => ({ ...n, key: n.key + 12 * shift })) : notes, t.tuning, t.overrides ?? {}, {
-    ...opts, shift, legacyBase: t.octave ?? 0,
+    stretch5: t.stretch5, ...opts, shift, legacyBase: t.octave ?? 0,
   });
 }
 

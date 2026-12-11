@@ -132,7 +132,7 @@ export default function Workshop({ lang, langSwitch, onHome, start }: { lang: La
     <header className="ws-head">
       {stack.length > 1 ? <button onClick={back} aria-label={t.back}>‹</button> : <span className="ws-brand">{t.title}</span>}
       <span className="ws-head-title">{stack.length > 1 ? screenTitle(screen, t, lib) : ''}</span>
-      {screen.s !== 'tuner' && <button onClick={() => go({ s: 'tuner' })} aria-label={t.tuner}>𝄞</button>}
+      {/* {screen.s !== 'tuner' && <button onClick={() => go({ s: 'tuner' })} aria-label={t.tuner}>𝄞</button>} */}
       <button onClick={onHome}>{t.home}</button>
       {langSwitch}
     </header>
