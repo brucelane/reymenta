@@ -180,6 +180,17 @@ test('riffs (2026-12-13): loop on the phone\'s track on the beat\'s bar lines, s
   jam.pick('a', -1);
   sent.length = 0; link.beat = 9.8; jam.tick(); // to 10.4: G1 at beat 10
   assert.deepEqual(sent.filter((s) => s.msgs[0].type === 'noteon').map((s) => s.msgs[0].note), [31]);
+  // back on the same instrument: still looping (review 2026-12-13)
+  jam.pick('a', 1);
+  assert.equal(jam.state('a').mr, 1);
+  // Live relocated back a little (within one loop): it plays again at once (E1 at beat 8)
+  sent.length = 0; link.beat = 7.9; jam.tick();
+  assert.deepEqual(sent.filter((s) => s.msgs[0].type === 'noteon').map((s) => s.msgs[0].note), [28]);
+  // an update goes on from where the old loop was: nothing scheduled twice
+  sent.length = 0;
+  assert.equal(jam.riff('a', [[0, 4, 28, 100], [8, 2, 31, 90]], 16), true);
+  jam.tick();
+  assert.equal(sent.length, 0);
   jam.pick('a', 2);
   assert.equal(jam.state('a').mr, undefined);
   jam.pick('a', 1);
@@ -198,4 +209,6 @@ test('phone messages: a riff (jr) validated', () => {
     '{"t":"jr","n":[],"s":128}', '{"t":"jr","n":[[0,1,28]],"s":16}', '{"t":"jr","n":[[0,1.5,28,100]],"s":16}']) {
     assert.equal(parsePhoneMessage(bad), undefined, bad);
   }
+  // a note running past the loop's end is cut at it
+  assert.deepEqual(parsePhoneMessage('{"t":"jr","n":[[12,8,28,100]],"s":16}'), { t: 'jr', n: [[12, 4, 28, 100]], s: 16 });
 });

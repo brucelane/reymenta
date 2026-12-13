@@ -458,7 +458,7 @@ const http = createServer((req, res) => {
   res.writeHead(404).end();
 });
 
-const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 4096 }); // 4 KB since 2026-12-13: a 4-bar jam riff (jr) is up to ~2 KB
+const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 8192 }); // 8 KB since 2026-12-13: a jam riff (jr) is up to 256 notes of ~16 bytes
 wss.on('connection', (ws) => {
   let id: string | undefined;
   let windowStart = Date.now();

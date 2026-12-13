@@ -91,7 +91,7 @@ export class Jam {
   pick(id: string, track: number): boolean {
     const p = this.players.get(id);
     if (!p || !Number.isInteger(track) || track < -1 || track >= this.cfg.tracks.length) return false;
-    if (p.track !== track) { this.releaseAll(p); p.knobs.clear(); if (track >= 0) p.riff = undefined; }
+    if (p.track !== track) { this.releaseAll(p); p.knobs.clear(); if (track >= 0 && p.riff && p.riff.track !== track) p.riff = undefined; }
     p.track = track;
     return true;
   }
@@ -121,7 +121,9 @@ export class Jam {
     const p = this.players.get(id);
     if (!p || p.track < 0 || this.cfg.tracks[p.track].kind === 'fx') return false;
     if (!notes.length) { const had = !!p.riff; p.riff = undefined; return had; }
-    p.riff = { notes, steps, until: -Infinity, track: p.track };
+    // an update goes on from where the old loop was scheduled (its notes already sent aren't sent twice)
+    const until = p.riff && p.riff.track === p.track ? p.riff.until : -Infinity;
+    p.riff = { notes, steps, until, track: p.track };
     return true;
   }
 
@@ -236,7 +238,7 @@ export class Jam {
       if (!r || !t) continue;
       const loop = r.steps / 4; // beats; the loop starts on multiples of it (bar lines)
       // a fresh loop, a jump back (Live relocated) or a long gap: from now
-      if (r.until < cur - 0.5 || r.until > to + loop) r.until = cur;
+      if (r.until < cur - 0.5 || r.until > to + 0.25) r.until = cur;
       for (const [step, len, key, vel] of r.notes) {
         const off = step / 4;
         for (let k = Math.ceil((r.until - off) / loop - 1e-9); ; k++) {

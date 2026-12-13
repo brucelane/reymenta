@@ -8,7 +8,7 @@
 //   given 10 s, so Play never hangs; what failed is listed (loadIssues) and shown. No cache of our own: offline they
 //   play only if the browser kept them.
 // - 1 cycle = 1 bar; a start at bar n plays the pattern shifted with .early(n), the scheduler starting at 0.
-import { aliasBank, evaluate, getAudioContext, getTime, hush, initStrudel, noteToMidi, reify, stack, superdough, Hap, Pattern, samples, TimeSpan } from '@strudel/web/web.mjs';
+import { aliasBank, evaluate, getAudioContext, getTime, hush, initAudio, initStrudel, noteToMidi, reify, stack, superdough, Hap, Pattern, samples, TimeSpan } from '@strudel/web/web.mjs';
 import { xyValue } from './xyFilter';
 // @ts-expect-error plain JS copied from the WebApp (its bassist.d.mts isn't synced): installBassist(core): void
 import { installBassist } from '../../../src/core/bassist.mjs';
@@ -72,6 +72,13 @@ export function initEngine(): Promise<unknown> {
       set({ issues });
       installBassist({ Pattern, Hap, TimeSpan, noteToMidi }); // .bassist() on the BL songs' bass parts, as in the WebApp
     },
+  }).then(async (r: unknown) => {
+    // superdough's AudioWorklets (distort, shape, crush: the small speaker's drive) load on the page's first
+    // *mousedown* only (initAudioOnFirstClick, registered here): a tap that started the engine has already passed, and
+    // a touch may send none, so the first notes failed ("AudioWorklet does not have a valid AudioWorkletGlobalScope").
+    // Loaded now instead (2026-12-13).
+    await Promise.resolve(initAudio()).catch(() => undefined);
+    return r;
   });
   return ready;
 }
@@ -407,3 +414,6 @@ export async function queryHaps(code: string, cycles: number): Promise<{ begin: 
     .filter((h) => h.whole && h.hasOnset())
     .map((h) => ({ begin: h.whole!.begin.valueOf(), end: h.whole!.end.valueOf(), value: (h.value && typeof h.value === 'object' ? h.value : { s: h.value }) as Record<string, unknown> }));
 }
+
+// the shell's top bar (▶/■) follows this engine whoever loaded it (2026-12-13)
+if (typeof window !== 'undefined') void import('./strudelEngine').then((m) => import('../shell/transport').then((t) => t.announceEngine(m)));

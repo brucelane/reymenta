@@ -610,3 +610,57 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
     show). Checked: headless Edge at 390 px against a test server (port 5297, no cloud) and a stand-in
     TSWebsocketServer (Live clock + Cinder transport): start screen, room list, Basse -> Riff -> loop sent and the
     MIDI received, My animation -> Eye; with Live and Cinder gone: the two "not running" lines. Tests 125/125.
+- 2026-12-13 (6.12.13.2): **code review of the one room** (fixes): (1) a drum riff over 128 notes (16th hats over 4 bars
+  + kick/snare) was refused silently while the phone said "sent": cap 256 notes (`MAX_RIFF_NOTES`), phone socket
+  `maxPayload` 8 KB, and the phone checks the count first ("Too many notes"); the online room's Riff tab shows "wait 2 s"
+  instead of "sent" when the room refused it. (2) Live relocated back within one loop length: the riff stayed silent
+  until the beat caught up; now any jump back over 0.25 beat restarts it from the new beat. (3) Back from a visual role
+  to the same instrument cleared the riff; now kept. Also: "Update my loop" goes on from where the old loop was scheduled
+  (no notes twice), a note longer than the loop's end is cut at it (it cut the next loop's same note), the Riff tab's
+  playhead reads the latest clock, Join waits until the room kind is known, Home sends "no animation". Left: without a
+  jam file the `lv`/`sh` flags aren't sent again when they change. Tests 125/125, tsc, build.
+- 2026-12-13 (6.12.13.3): **the instruments play without Live** (the user: "even with no show, no Ableton, no Cinder,
+  phones should be able to play their instruments"). While the jam isn't open with Live there (`!(on && lv)`), the
+  room's pads, knobs, X-Y pad and the Riff tab's loop play on the phone's own Web Audio synth (the online jam's
+  `synth.ts`) through `web/src/jam/localPlay.ts` (lazy, 1.6 KB gzip): drums on the synth's kit (GM mapped), notes
+  tracks as bass / keys / lead by their octave, knobs by name (filter, drive, release, vibrato, echo, reverb; the X-Y
+  track = low/high cut); only that phone hears them; clips (Live's) hidden; a line says "Live isn't running: your notes
+  play on this phone" or "the jam isn't open yet". Live taking over stops a local loop. Caveat: Live running **without
+  Link** looks like "no Live", so phones would play locally and nothing reaches Live: keep Link on in Live.
+  **Hydra's default animation**: the online room's visuals frame always shows; with no code shared (or empty / only
+  comments) `sandbox/hydra.html` runs `DEFAULT` (violet voronoi + kaleidoscope with feedback trails: the kick swells a
+  disc, the bass bends it, the keys add facets, the hats sparkle); sending an empty editor brings it back for the room.
+  The Workshop's Hydra: Run on an empty sketch puts the starter in and runs it. Tests 127/127 (`test/localplay.test.ts`);
+  headless Edge: no Live + jam closed, Basse pads enabled and sounding, a riff looped locally and stopped, the default
+  Hydra rendered (SwiftShader), no page errors.
+- 2026-12-13 (6.12.13.4): **one app with the WebApp's menu: top bar + bottom tabs, and a Song builder** (the user: "if
+  Live isn't running or the organiser hasn't opened the jam, a user can build a song, save it in a setlist, global
+  play/stop on top with tempo and global settings, tabs at the bottom like the WebApp; ultimate goal: merge Join and
+  Workshop"; chosen: sections of riffs, the shell and the song in one round).
+  - **Shell** (`web/src/shell/Shell.tsx`, `shell.css`): no start screen any more. Top bar: ▶ plays the song being built
+    / ■ stops everything (the engine: song, track, riff; the room's loop on the phone and mine in Live), the song's
+    title or what plays, its tempo (− 96 +), ⚙ a settings sheet (language, the bass sound, the room: who I am + Leave,
+    the Play Store test link, privacy, version). Bottom tabs: **Room** (the Join card, the show's room or the online
+    jam) | **Song** | **Setlists** | **Hydra** (sketches) | **More** (the Workshop menu: riff, tracks, fretboard, tuner,
+    grooves, artists, about, data). Every tab stays mounted while hidden (the room keeps its connection, each Workshop
+    tab its own stack of screens: `Workshop` props `tab`, `goTab`; `ROOTS`); the last tab is remembered
+    (`reymenta:tab`), a show link opens Room. The room's Home button is "Leave"; a local room (no Live) has a
+    "🎼 Write a song" button.
+  - **Song** (`web/src/workshop/song.ts`, `SongScreen.tsx`, lazy 3 KB gzip): sections (Intro, Couplet, Refrain...:
+    name, ×1-16, ↑ ↓ duplicate delete, up to 16), each a riff of 1-4 bars edited with the Riff grid (tab, piano roll,
+    drums); tempo, tuning, keys sound and kit are the song's. `flattenSong` = one long riff (≤ 256 bars) ->
+    `songCode` (riffCode, the sections in a comment; `partPatterns` now writes repeated bars as `[...]!n`). Saved by
+    `saveSong` (library.ts) as a track of mine in one of my setlists (never BR/RM/BA/ZE/BL/SO): bass tab with the
+    sections as locators, drum tab, patch, and `songs: {<folder>: Song}` (validated, exported, merged like riffs);
+    the track's screen has "Edit the song (sections)" -> the Song tab. The draft is shared by the top bar and the
+    editor (`shell/songStore.ts`, localStorage `reymenta:songDraft`); `shell/transport.ts` plays it (`playRaw`,
+    owner `song`, edits go in while it plays) and learns about the engine whoever loads it (strudelEngine announces
+    itself). The playing section is lit, its playhead in the grid.
+  - Fix: Strudel's AudioWorklets (distort/shape: the small speaker's drive) loaded only on the page's first
+    *mousedown* (`initAudioOnFirstClick`), so a first play from a tap or a touch failed ("AudioWorklet does not have a
+    valid AudioWorkletGlobalScope"); `initEngine` now calls `initAudio()` itself.
+  - Tests 130/130 (`test/song.test.ts`: sections, flatten, the patch through Strudel's transpiler bar by bar, save /
+    reserved setlist / library round trip). Headless Edge at 390 px: five tabs; Song: a bass note + kick, + Section,
+    ▶ in the top bar plays (the playing section lit), tempo +, ■; saved into a new setlist, opened in Setlists with
+    "Edit the song"; Hydra and More; the settings sheet; Room: join, local instruments; no page errors. Main bundle
+    78.3 KB gzip (75.0 before). Not tried on a phone.

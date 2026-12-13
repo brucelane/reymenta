@@ -1,6 +1,7 @@
 // @strudel/* ship no type declarations: what the Workshop's engine uses (copied from the WebApp's src/lib/strudel.d.ts).
 declare module '@strudel/web/web.mjs' {
   export function initStrudel(options?: { prebake?: () => Promise<unknown> | void; [key: string]: unknown }): Promise<unknown>;
+  export function initAudio(options?: Record<string, unknown>): Promise<void>;
   export function evaluate(code: string, autoplay?: boolean): Promise<unknown>;
   export function hush(): void;
   export function samples(source: string | Record<string, unknown>, baseUrl?: string): Promise<unknown>;

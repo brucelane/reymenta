@@ -149,11 +149,12 @@ export default function OnlineJam({ lang, langSwitch, onHome, onSite }: {
     const s = session.current;
     if (!s) return;
     const h = s.room.hydra;
-    const hKey = h ? `${h.id}:${h.v}` : '';
-    if (h && hydraFrame.current?.contentWindow && (force === 'h' || hKey !== sentHydra.current)) {
+    // nobody's code yet: '' = the frame's default animation (2026-12-13)
+    const hKey = h ? `${h.id}:${h.v}` : 'default';
+    if (hydraFrame.current?.contentWindow && (force === 'h' || hKey !== sentHydra.current)) {
       sentHydra.current = hKey;
       setHydraErr('');
-      hydraFrame.current.contentWindow.postMessage({ type: 'code', code: h.code }, '*');
+      hydraFrame.current.contentWindow.postMessage({ type: 'code', code: h ? h.code : '' }, '*');
     }
     const program = s.room.strudelProgram();
     if (strudelFrame.current?.contentWindow && (force === 's' || program !== sentStrudel.current)) {
@@ -293,10 +294,11 @@ export default function OnlineJam({ lang, langSwitch, onHome, onSite }: {
   const pickRole = (r: Role) => { session.current?.room.setRole(r); setRoleState(r); setNote(''); };
   const share = (k: 'h' | 's', code: string) => {
     const s = session.current;
-    if (!s) return;
+    if (!s) return 'wait' as const;
     const res = s.room.shareCode(k, code);
     setNote(res === 'ok' ? t.sent : res === 'wait' ? t.wait : t.long);
     if (res === 'ok') { setState(s.room.state()); syncFrames(); }
+    return res;
   };
 
   const copy = async () => {
@@ -318,7 +320,7 @@ export default function OnlineJam({ lang, langSwitch, onHome, onSite }: {
       node: <Suspense fallback={<p className="small">…</p>}>
         <RoomRiff lang={lang} kind={`online-${track.k === 'drums' ? 'drums' : parts[0]}`} parts={[...parts]} keysSound kit
           beatAt={() => (s.now() / 60000) * bpm} looping={s.room.strudel.has(s.room.me.id)}
-          onSend={(r: Riff) => share('s', riffPart(r))} onStop={() => share('s', '')} />
+          onSend={(r: Riff) => share('s', riffPart(r))} onStop={() => { share('s', ''); }} />
         {strudelErr && <p className="warn">{t.errorIn} {strudelErr}</p>}
       </Suspense>,
     }];
@@ -331,7 +333,7 @@ export default function OnlineJam({ lang, langSwitch, onHome, onSite }: {
     return (
       <main className="play online-jam" style={{ ['--hue' as string]: s.room.me.hue }}>
         {/* the room's visuals, behind everything (others' code: sandboxed) */}
-        {s.room.hydra && visualsOn && (
+        {visualsOn && (
           <iframe ref={hydraFrame} className="oj-hydra" title="Hydra" src="sandbox/hydra.html" sandbox="allow-scripts" aria-hidden="true" tabIndex={-1} />
         )}
         {langSwitch}
@@ -351,7 +353,7 @@ export default function OnlineJam({ lang, langSwitch, onHome, onSite }: {
           {!others.length && <span className="oj-dim">{t.alone}</span>}
         </div>
         <div className="oj-room-state">
-          {hydraBy && <button className="tab-toggle" onClick={() => setVisualsOn((v) => !v)}>{visualsOn ? t.visualsOn : t.visualsOff} · {t.nowVisuals(hydraBy)}</button>}
+          <button className="tab-toggle" onClick={() => setVisualsOn((v) => !v)}>{visualsOn ? t.visualsOn : t.visualsOff}{hydraBy ? ` · ${t.nowVisuals(hydraBy)}` : ''}</button>
           {parts > 0 && <span className="oj-dim">{t.strudelParts(parts)}</span>}
           {/* the room's Strudel parts play here (sandboxed); its button is the tap audio needs */}
           {parts > 0 && <iframe ref={strudelFrame} className="oj-strudel" title="Strudel" src="sandbox/strudel.html" sandbox="allow-scripts" allow="autoplay" />}
@@ -380,7 +382,7 @@ export default function OnlineJam({ lang, langSwitch, onHome, onSite }: {
             <p className="oj-dim">{t.visualsHint}</p>
             <textarea value={hydraCode} onChange={(e) => setHydraCode(e.target.value)} spellCheck={false} autoCapitalize="none" autoCorrect="off" rows={12} maxLength={MAX_CODE} />
             <div className="oj-buttons oj-left">
-              <button className="big" onClick={() => { setVisualsOn(true); share('h', hydraCode); }}>{t.send}</button>
+              <button className="big" onClick={() => { setVisualsOn(true); share('h', hydraCode.trim() ? hydraCode : '// default'); }}>{t.send}</button>
               {note && <span className="oj-dim">{note}</span>}
             </div>
             {hydraErr && <p className="warn">{t.errorIn} {hydraErr}</p>}

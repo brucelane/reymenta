@@ -27,7 +27,8 @@ const TEXTS = {
     kinds: { notes: 'instrument', drums: 'batterie', fx: 'effet' } as Record<string, string>,
     clips: 'Lancer', knobs: 'Réglages', noLink: 'sans Link : tempo du jam', link: 'Link',
     hint: 'Les notes partent sur le temps : jouez, tout reste en place.', others: 'Image et code', loop: 'boucle',
-    noLive: "Ableton Live n'est pas lancé : les instruments arrivent quand il tourne.",
+    localNoLive: "🔊 Ableton Live n'est pas lancé : vos notes sonnent sur ce téléphone (montez le son).",
+    localClosed: "🔊 Le jam n'est pas encore ouvert : vos notes sonnent sur ce téléphone en attendant.", writeSong: '🎼 Écrire un morceau',
     nano: 'nanoPAD branché', nanoDrums: 'nanoPAD : choisissez une batterie pour jouer sur ses pads', nanoXY: 'pad X-Y = coupe-bas / coupe-haut',
   },
   en: {
@@ -36,7 +37,8 @@ const TEXTS = {
     kinds: { notes: 'instrument', drums: 'drums', fx: 'effect' } as Record<string, string>,
     clips: 'Launch', knobs: 'Controls', noLink: 'no Link: the jam’s tempo', link: 'Link',
     hint: 'Notes land on the beat: play, everything stays in time.', others: 'Picture and code', loop: 'loop',
-    noLive: "Ableton Live isn't running: the instruments come when it does.",
+    localNoLive: "🔊 Ableton Live isn't running: your notes play on this phone (turn the sound up).",
+    localClosed: "🔊 The jam isn't open yet: your notes play on this phone meanwhile.", writeSong: '🎼 Write a song',
     nano: 'nanoPAD connected', nanoDrums: 'nanoPAD: pick a drums track to play on its pads', nanoXY: 'X-Y pad = low cut / high cut',
   },
 };
@@ -54,14 +56,17 @@ function degreeColor(degree: number, count: number, trackColor: string): string 
   return `hsl(${Math.round((degree / count) * 300 + 30)} 65% 52%)`;
 }
 
-export default function JamView({ lang, state, beat, send, roles = [], onRole, tabs, needLive = false, rolesNote }: {
+export default function JamView({ lang, state, beat, send, roles = [], onRole, tabs, local = false, onSong, rolesNote }: {
   lang: Lang; state?: JamStateMsg; beat?: { msg: JamBeatMsg; at: number }; send: Send;
   /** the other roles, listed after the instruments (picked: onRole, the caller shows it instead of this view) */
   roles?: JamRole[]; onRole?: (id: string) => void;
   /** an instrument's tabs after Play (riff, song...) */
   tabs?: (track: JamTrack, index: number) => JamTab[];
-  /** the show's room (2026-12-13): the instruments only while Live runs (state.lv) or the organiser opened the jam */
-  needLive?: boolean;
+  /** the show's room without Live or with the jam closed (2026-12-13): the pads play on the phone's own synth (App's
+   *  LocalPlay), so they stay on; clips (Live's) are hidden */
+  local?: boolean;
+  /** with `local`: a button to the Song tab (build a song meanwhile, 2026-12-13) */
+  onSong?: () => void;
   /** said under the roles (none offered: why) */
   rolesNote?: string;
 }) {
@@ -87,8 +92,7 @@ export default function JamView({ lang, state, beat, send, roles = [], onRole, t
   ) : rolesNote ? <p className="jam-dim">{rolesNote}</p> : null;
   if (!state) return <section className="jam"><p className="jam-msg">…</p>{roleList}</section>;
   if (!state.tracks.length) return <section className="jam"><p className="jam-msg">{t.none}</p>{roleList}</section>;
-  // no Live: no instruments to offer (the roles stay)
-  if (needLive && !state.on && !state.lv) return <section className="jam"><p className="jam-msg">{t.noLive}</p>{roleList}</section>;
+  const off = !state.on && !local;
   const track = state.mine >= 0 ? state.tracks[state.mine] : undefined;
   const extra = track && tabs ? tabs(track, state.mine) : [];
   const tab = extra.find((x) => x.id === tabId);
@@ -105,7 +109,7 @@ export default function JamView({ lang, state, beat, send, roles = [], onRole, t
       {nano.connected && (
         <p className="jam-dim jam-nano">🎛 {track?.k === 'drums' ? t.nano : t.nanoDrums}{(state.xy ?? -1) >= 0 ? ` · ${t.nanoXY}` : ''}{nanoLast ? ` · ♪ ${nanoLast}` : ''}</p>
       )}
-      {!state.on && <p className="jam-msg">{t.closed}</p>}
+      {local ? <p className="jam-msg">{state.lv ? t.localClosed : t.localNoLive}{onSong && <> <button className="tab-toggle" onClick={onSong}>{t.writeSong}</button></>}</p> : !state.on && <p className="jam-msg">{t.closed}</p>}
       {!track ? (
         <>
           <h2>{t.pick}</h2>
@@ -134,22 +138,22 @@ export default function JamView({ lang, state, beat, send, roles = [], onRole, t
             </nav>
           )}
           {tab ? tab.node : <>
-          {track.k === 'notes' && <NotePads track={track} steps={state.steps} names={names} send={send} disabled={!state.on} />}
-          {track.k === 'drums' && track.pads.length > 0 && <DrumPads track={track} send={send} disabled={!state.on} ext={nano.down} />}
-          {track.clips.length > 0 && (
+          {track.k === 'notes' && <NotePads track={track} steps={state.steps} names={names} send={send} disabled={off} />}
+          {track.k === 'drums' && track.pads.length > 0 && <DrumPads track={track} send={send} disabled={off} ext={nano.down} />}
+          {track.clips.length > 0 && !local && (
             <div className="jam-clips">
               <span className="jam-dim">{t.clips}</span>
-              {track.clips.map(([i, name]) => <ClipButton key={i} name={name} color={track.c} disabled={!state.on} onLaunch={() => send({ t: 'jc', c: i })} />)}
+              {track.clips.map(([i, name]) => <ClipButton key={i} name={name} color={track.c} disabled={off} onLaunch={() => send({ t: 'jc', c: i })} />)}
             </div>
           )}
           {track.knobs.length > 0 && (
             <div className="jam-knobs">
               <span className="jam-dim">{t.knobs}</span>
               {track.k === 'fx' && track.knobs.length >= 2
-                ? <XYPad names={[track.knobs[0], track.knobs[1]]} values={[track.kv[0] ?? 0.5, track.kv[1] ?? 0.5]} color={track.c} send={send} disabled={!state.on} />
+                ? <XYPad names={[track.knobs[0], track.knobs[1]]} values={[track.kv[0] ?? 0.5, track.kv[1] ?? 0.5]} color={track.c} send={send} disabled={off} />
                 : null}
               {track.knobs.map((name, k) => (track.k === 'fx' && track.knobs.length >= 2 && k < 2 ? null : (
-                <Knob key={`${state.mine}-${k}`} name={name} initial={track.kv[k] ?? 0.5} onChange={(v) => send({ t: 'jk', k, v })} disabled={!state.on} />
+                <Knob key={`${state.mine}-${k}`} name={name} initial={track.kv[k] ?? 0.5} onChange={(v) => send({ t: 'jk', k, v })} disabled={off} />
               )))}
             </div>
           )}

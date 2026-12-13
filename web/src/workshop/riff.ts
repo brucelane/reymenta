@@ -130,7 +130,15 @@ function barMini(lane: RiffNote[], bar: number): string {
 function partPatterns(notes: RiffNote[], bars: number): string[] {
   return lanes(notes).map((lane) => {
     const perBar = Array.from({ length: bars }, (_, b) => `[${barMini(lane, b)}]`);
-    return `note("<${perBar.join(' ')}>")`;
+    // the same bar n times in a row: "[...]!n" (a song repeats its sections, 2026-12-13)
+    const out: string[] = [];
+    for (let i = 0; i < perBar.length;) {
+      let n = 1;
+      while (i + n < perBar.length && perBar[i + n] === perBar[i]) n++;
+      out.push(n > 1 ? `${perBar[i]}!${n}` : perBar[i]);
+      i += n;
+    }
+    return `note("<${out.join(' ')}>")`;
   });
 }
 

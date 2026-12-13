@@ -223,7 +223,17 @@ export default function HydraSection({ t, name, title, bpm, code, save }: {
   }
   useEffect(() => () => liveRef.current?.disarm(), []);
 
-  const runAll = () => { const v = editor.current; const all = v ? v.state.doc.toString() : text; flashLines(v, 1, v?.state.doc.lines ?? 1); void evaluate(all, 0, true); };
+  const runAll = () => {
+    const v = editor.current;
+    let all = v ? v.state.doc.toString() : text;
+    // an empty sketch (or only comments) runs the starter instead, put in the editor (2026-12-13)
+    if (!all.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').trim()) {
+      all = starterSketch({ title, bpm });
+      v?.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: all } });
+    }
+    flashLines(v, 1, v?.state.doc.lines ?? 1);
+    void evaluate(all, 0, true);
+  };
   const runLine = (v: EditorView) => {
     const sel = v.state.selection.main;
     if (!sel.empty) {

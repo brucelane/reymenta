@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { EMOJIS, type JamBeatMsg, type JamStateMsg, type JamVisualsMsg, type PhoneMessage, type ServerMessage, type TabMsg, type ShaderMsg } from '../../src/room/protocol';
+import { EMOJIS, MAX_RIFF_NOTES, type JamBeatMsg, type JamStateMsg, type JamVisualsMsg, type PhoneMessage, type ServerMessage, type TabMsg, type ShaderMsg } from '../../src/room/protocol';
 import { avatarFile } from '../../src/room/avatars';
 import { TabView, type ClockAt } from './TabView';
 import { Showcase } from './Showcase';
@@ -10,9 +10,14 @@ import { initialLang, saveLang, texts, type Lang } from './i18n';
 import { debugSensors, demoMotion, requestMotionPermission, startMotion, type Motion } from './sensors';
 import type { JamRole, JamTab } from './jam/JamView';
 import type { Riff } from './workshop/riff';
+import type { SendResult } from './jam/RoomRiff';
+import type { LocalPlay } from './jam/localPlay';
 
 // the Workshop (studies/reymenta-workshop.md step 3): loaded only when opened, so the Show page stays small
 const Workshop = lazy(() => import('./workshop/Workshop'));
+import { Shell, initialTab, saveTab, type ShellTab } from './shell/Shell';
+import { onStopAll } from './shell/transport';
+import type { WsTab } from './workshop/Workshop';
 // the tuner (2026-11-20): its own chunk, loaded when opened
 // the Jam (2026-11-20, studies/reymenta-jam.md): its own chunk
 const JamView = lazy(() => import('./jam/JamView'));
@@ -20,14 +25,8 @@ const VisBackground = lazy(() => import('./jam/VisBackground'));
 const OnlineJam = lazy(() => import('./jam/online/OnlineJam'));
 // the instruments' Riff tab (2026-12-13): the Workshop's riff editor, looped in Live through the audience server
 const RoomRiff = lazy(() => import('./jam/RoomRiff'));
-type AppMode = 'show' | 'workshop';
-const MODE_KEY = 'reymenta:mode';
 /** where a request to join the Android app's Google Play test goes */
 const TEST_EMAIL = 'batchass06@gmail.com';
-function initialMode(): AppMode {
-  if (fromShowLink || new URLSearchParams(location.search).has('room')) return 'show';
-  try { return localStorage.getItem(MODE_KEY) === 'workshop' ? 'workshop' : 'show'; } catch { return 'show'; }
-}
 
 /**
  * Which room "Join" opens (2026-12-13, one Join button instead of Show | Jam | Online jam): the show's room when the
@@ -86,7 +85,24 @@ export function App() {
   const jamTrackRef = useRef(-1);
   const [jamState, setJamState] = useState<JamStateMsg | undefined>();
   const [jamBeat, setJamBeat] = useState<{ msg: JamBeatMsg; at: number } | undefined>();
-  const leaveJam = () => { jamTrackRef.current = -1; animRef.current = 0; setMyAnim(0); setJamVisual(''); conn.current?.send({ t: 'jam', on: false }); conn.current?.send({ t: 'vis', on: false }); };
+  // the instruments on the phone's own synth (2026-12-13) while Live isn't there (no Link peer) or the jam is closed:
+  // pads, knobs and the riff loop play here instead of going to the server (only this phone hears them)
+  const localRef = useRef<LocalPlay | undefined>(undefined);
+  const [localLoop, setLocalLoop] = useState(false);
+  // the shell's ■ stops my loops too: on this phone, and mine in Live (the server's)
+  const loopMineRef = useRef(false);
+  loopMineRef.current = jamState?.mr === 1;
+  useEffect(() => onStopAll(() => {
+    if (localRef.current?.looping) { localRef.current.stopRiff(); setLocalLoop(false); }
+    if (loopMineRef.current) conn.current?.send({ t: 'jr', n: [], s: 16 });
+  }), []);
+  const wsSeen = useRef(false);
+  const local = !!jamState && jamState.tracks.length > 0 && !(jamState.on && jamState.lv);
+  useEffect(() => {
+    if (local && !localRef.current) void import('./jam/localPlay').then(({ LocalPlay }) => { localRef.current ??= new LocalPlay(jamState?.bpm); });
+    if (!local && localRef.current?.looping) { localRef.current.stopRiff(); setLocalLoop(false); } // Live took over
+  }, [local]); // eslint-disable-line react-hooks/exhaustive-deps
+  const leaveJam = () => { jamTrackRef.current = -1; if (animRef.current) conn.current?.send({ t: 'ja', k: 0 }); animRef.current = 0; setMyAnim(0); setJamVisual(''); conn.current?.send({ t: 'jam', on: false }); conn.current?.send({ t: 'vis', on: false }); };
   const tabOpenRef = useRef(false);
   const [tab, setTab] = useState<TabMsg | undefined>();
   const [clock, setClock] = useState<ClockAt | undefined>();
@@ -106,9 +122,11 @@ export function App() {
   const t = texts(lang);
 
   const switchLang = (l: Lang) => { setLang(l); saveLang(l); };
-  // Show (the audience page) or Workshop, the last choice remembered
-  const [mode, setModeState] = useState<AppMode>(initialMode);
-  const setMode = (m: AppMode) => { setModeState(m); try { localStorage.setItem(MODE_KEY, m); } catch { /* blocked */ } };
+  // the shell's tab (2026-12-13: Room | Song | Setlists | Hydra | More, the last one remembered; a show link opens the
+  // room); the Workshop (every tab but Room) is loaded the first time one of its tabs opens, then kept
+  const [shellTab, setShellTabState] = useState<ShellTab>(() => initialTab(fromShowLink || /[?&](room|jam)=/.test(location.search)));
+  const [wsTab, setWsTab] = useState<WsTab>(() => (shellTab === 'room' ? 'song' : shellTab));
+  const setShellTab = (x: ShellTab) => { setShellTabState(x); saveTab(x); if (x !== 'room') setWsTab(x); };
   // which room Join opens (see initialRoomKind)
   const [roomKind, setRoomKind] = useState<RoomKind | undefined>(initialRoomKind);
   useEffect(() => { if (!roomKind) void askRoomKind().then(setRoomKind); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -152,6 +170,7 @@ export function App() {
   const stopMotionRef = useRef<() => void>(() => {});
   const goHome = () => {
     leaveJam();
+    localRef.current?.close(); localRef.current = undefined; setLocalLoop(false);
     if (tabOpenRef.current) { tabOpenRef.current = false; conn.current?.send({ t: 'tab', on: false }); }
     stopMotionRef.current();
     stopMotionRef.current = () => {};
@@ -161,7 +180,6 @@ export function App() {
     setJamState(undefined); setJamBeat(undefined); setMe(undefined); setFull(false); setStatus('closed');
     setEmojis(demoMotion);
     setJoined(false);
-    setMode('show');
   };
 
   const join = async () => {
@@ -258,26 +276,17 @@ export function App() {
     </div>
   );
 
+  // the Room tab: the online jam, the Join card, or the show's room (below)
+  let roomNode: React.ReactNode = null;
   if (!joined && online) {
-    return (
+    roomNode = (
       <Suspense fallback={<main className="join"><p className="tagline">…</p></main>}>
-        <OnlineJam lang={lang} langSwitch={langSwitch} onHome={() => { setOnline(false); setMode('show'); }} onSite={() => { setOnline(false); setRoomKind('site'); void join(); }} />
+        <OnlineJam lang={lang} langSwitch={null} onHome={() => setOnline(false)} onSite={() => { setOnline(false); setRoomKind('site'); void join(); }} />
       </Suspense>
     );
-  }
-
-  if (!joined && mode === 'workshop') {
-    return (
-      <Suspense fallback={<main className="join"><p className="tagline">…</p></main>}>
-        <Workshop lang={lang} langSwitch={langSwitch} onHome={() => setMode('show')} />
-      </Suspense>
-    );
-  }
-
-  if (!joined) {
-    return (
+  } else if (!joined) {
+    roomNode = (
       <main className="join">
-        {playBadge}{langSwitch}
         <h1><Showcase lang={lang} /></h1>
         <p className="tagline">{t.tagline}</p>
         {isNativeApp && (
@@ -288,15 +297,11 @@ export function App() {
             {search && <span className="search">{t.search[search]}</span>}
           </label>
         )}
-        <button className="big" onClick={() => { if (roomKind === 'online') setOnline(true); else void join(); }}>
+        <button className="big" disabled={!roomKind} onClick={() => { if (roomKind === 'online') setOnline(true); else void join(); }}>
           {t.join}<small className="join-sub">{roomKind === 'online' ? t.joinOnline : t.joinSite}</small>
         </button>
-        <button className="workshop-btn" onClick={() => setMode('workshop')}>{t.workshop}</button>
+        <button className="workshop-btn" onClick={() => setShellTab('song')}>{t.workshop}</button>
         <p className="small">{t.privacy}</p>
-        <p className="small">
-          <a href="https://assets.batchass.fr/reymenta/privacy.html" target="_blank" rel="noreferrer">{t.privacyLink}</a>
-          {' · '}v{__APP_VERSION__}
-        </p>
       </main>
     );
   }
@@ -309,12 +314,26 @@ export function App() {
   ];
   // the room's beat (Live's through the server, else the jam's tempo), extrapolated: the riff's playhead
   const beatAt = () => {
+    if (local) return localRef.current?.beat();
     if (!jamBeat) return undefined;
     return jamBeat.msg.b + (jamBeat.msg.p ? ((performance.now() - jamBeat.at) / 60000) * jamBeat.msg.bpm : 0);
   };
   // riff.ts comes with RoomRiff's chunk (already loaded when its tab sends): the first page stays small
-  const sendRiff = (r: Riff) => void import('./workshop/riff').then(({ riffMidi }) => conn.current?.send({ t: 'jr', n: riffMidi(r), s: r.bars * 16 }));
-  const stopRiff = () => conn.current?.send({ t: 'jr', n: [], s: 16 });
+  const sendRiff = (r: Riff) => import('./workshop/riff').then(({ riffMidi }): SendResult => {
+    const n = riffMidi(r);
+    if (n.length > MAX_RIFF_NOTES) return 'many'; // the server would refuse it silently
+    if (local && jamState && localRef.current) {
+      localRef.current.riff(jamState, jamState.mine, n, r.bars * 16, jamState.bpm);
+      setLocalLoop(true);
+      return 'ok';
+    }
+    conn.current?.send({ t: 'jr', n, s: r.bars * 16 });
+    return 'ok';
+  });
+  const stopRiff = () => {
+    if (localRef.current?.looping) { localRef.current.stopRiff(); setLocalLoop(false); }
+    conn.current?.send({ t: 'jr', n: [], s: 16 });
+  };
   // an instrument's tabs after Play: Riff (write a loop: tab and piano roll for notes, the grid for drums), Song (the
   // playing track's bass tab, when it has one)
   const instrumentTabs = (track: { k: string; base: number }): JamTab[] => {
@@ -325,18 +344,17 @@ export function App() {
         id: 'riff', label: t.riffTab,
         node: <Suspense fallback={<p className="small">…</p>}>
           <RoomRiff lang={lang} kind={track.k === 'drums' ? 'drums' : parts[0]} parts={[...parts]} beatAt={beatAt}
-            looping={jamState?.mr === 1} onSend={sendRiff} onStop={stopRiff} />
+            looping={local ? localLoop : jamState?.mr === 1} onSend={sendRiff} onStop={stopRiff} />
         </Suspense>,
       });
     }
     if (hasTab || tabOpen) out.push({ id: 'song', label: t.songTab, node: <SongTab open={setTabView}><TabView tab={tab} clock={clock} texts={t} /></SongTab> });
     return out;
   };
-  return (
+  if (joined) roomNode = (
     <main className="play" style={{ ['--hue' as string]: hue }}>
-      {playBadge}{langSwitch}
       <header>
-        <button className="tab-toggle home-btn" onClick={goHome}>{t.home}</button>
+        <button className="tab-toggle home-btn" onClick={goHome}>{t.leave}</button>
         {me ?<>{me.avatar !== undefined && me.avatar >= 0 && <img className="avatar" src={`${import.meta.env.BASE_URL}avatars/${avatarFile(me.avatar)}`} alt="" />}<span className="who"><b className="name" title={t.youAre}>{me.name[lang]}</b></span><span className="place">{t.place(me.slot, me.count)}</span></> : <span>{waiting ? t.waiting : t.joining}</span>}
         {status !== 'open' && me && <span className="warn">{t.reconnecting}</span>}
       </header>
@@ -362,9 +380,16 @@ export function App() {
       {me && <Suspense fallback={null}><VisBackground shader={visShader} clock={clock} beat={jamBeat} hue={hue} /></Suspense>}
       {me && !jamVisual && (
         <Suspense fallback={<p className="small">…</p>}>
-          <JamView lang={lang} state={jamState} beat={jamBeat} roles={jamState?.sh ? roles : []} rolesNote={t.showOff} tabs={instrumentTabs} needLive send={(msg) => {
+          <JamView lang={lang} state={jamState} beat={jamBeat} roles={jamState?.sh ? roles : []} rolesNote={t.showOff} tabs={instrumentTabs} local={local} onSong={() => setShellTab('song')} send={(msg) => {
             const m = msg as PhoneMessage;
-            if (m.t === 'jt') jamTrackRef.current = m.k; // the phone's own choice, "change" (-1) included
+            if (m.t === 'jt') {
+              // another instrument ends my loop on this phone (the server does the same with its own)
+              if (m.k >= 0 && localRef.current?.looping && m.k !== localRef.current.loopTrack) { localRef.current.stopRiff(); setLocalLoop(false); }
+              jamTrackRef.current = m.k; // the phone's own choice, "change" (-1) included
+              if (local && jamState) localRef.current?.handle(jamState, jamState.mine, m);
+            }
+            // without Live, the pads, knobs and X-Y pad play here
+            if (local && jamState && localRef.current && (m.t === 'jn' || m.t === 'jk' || m.t === 'jx')) { localRef.current.handle(jamState, jamState.mine, m); return; }
             conn.current?.send(m);
           }} onRole={(id) => {
             // a visual role: no instrument (its notes and knobs released by the server)
@@ -415,6 +440,18 @@ export function App() {
         </button>
       </nav>}
     </main>
+  );
+  const roomInfo = me ? `${me.name[lang]} · ${t.place(me.slot, me.count)}` : '';
+  return (
+    <Shell lang={lang} setLang={switchLang} tab={shellTab} setTab={setShellTab} playing={localLoop || jamState?.mr === 1}
+      room={roomNode} roomInfo={roomInfo} onLeave={joined ? goHome : undefined}
+      extra={<p className="small">{playBadge}{playBadge ? ' · ' : ''}<a href="https://assets.batchass.fr/reymenta/privacy.html" target="_blank" rel="noreferrer">{t.privacyLink}</a></p>}>
+      {(shellTab !== 'room' || wsSeen.current) && (wsSeen.current = true) && (
+        <Suspense fallback={<p className="small">…</p>}>
+          <Workshop lang={lang} tab={wsTab} goTab={setShellTab} />
+        </Suspense>
+      )}
+    </Shell>
   );
 }
 

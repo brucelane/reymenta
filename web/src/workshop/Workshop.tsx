@@ -38,26 +38,40 @@ const GroovesScreen = lazy(() => import('./GroovesScreen'));
 const Tuner = lazy(() => import('../tuner/Tuner'));
 // the riff editor (2026-12-06): bass tab, piano roll, drums
 const RiffScreen = lazy(() => import('./RiffScreen'));
+const SongScreen = lazy(() => import('./SongScreen'));
 const riffLabel = (lang: Lang) => (lang === 'fr' ? 'Riff (basse, clavier, batterie)' : 'Riff (bass, keys, drums)');
 
 type Screen =
   | { s: 'home' } | { s: 'setlists' } | { s: 'setlist'; name: string; pub?: boolean } | { s: 'tracks' }
   | { s: 'track'; folder: string } | { s: 'fretboard'; folder?: string } | { s: 'artists' } | { s: 'about' } | { s: 'data' }
-  | { s: 'sketches' } | { s: 'sketch'; id: string } | { s: 'grooves' } | { s: 'tuner' } | { s: 'riff'; folder?: string };
+  | { s: 'sketches' } | { s: 'sketch'; id: string } | { s: 'grooves' } | { s: 'tuner' } | { s: 'riff'; folder?: string } | { s: 'song' };
+
+/** the shell's tabs the Workshop fills (2026-12-13), each with its own stack of screens */
+export type WsTab = 'song' | 'setlists' | 'hydra' | 'more';
+const ROOTS: Record<WsTab, Screen> = { song: { s: 'song' }, setlists: { s: 'setlists' }, hydra: { s: 'sketches' }, more: { s: 'home' } };
 
 const LAN_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 const bundled = validateArtists(artistsJson);
 
-export default function Workshop({ lang, langSwitch, onHome, start }: { lang: Lang; langSwitch: React.ReactNode; onHome: () => void; start?: 'riff' }) {
+export default function Workshop({ lang, tab, goTab }: { lang: Lang; tab: WsTab; goTab: (t: WsTab) => void }) {
   const t = wtexts(lang);
   const [lib, setLib] = useState<Library | undefined>();
   const [saveFailed, setSaveFailed] = useState(false);
   const [cat, setCat] = useState<Catalogue | undefined>();
   const [catDone, setCatDone] = useState(false);
-  const [stack, setStack] = useState<Screen[]>(() => (start === 'riff' ? [{ s: 'home' }, { s: 'riff' }] : [{ s: 'home' }]));
+  const [stacks, setStacks] = useState<Record<WsTab, Screen[]>>(() => ({ song: [ROOTS.song], setlists: [ROOTS.setlists], hydra: [ROOTS.hydra], more: [ROOTS.more] }));
+  const stack = stacks[tab];
+  const setStack = (f: (st: Screen[]) => Screen[]) => setStacks((all) => ({ ...all, [tab]: f(all[tab]) }));
   const screen = stack[stack.length - 1];
-  const go = (s: Screen) => { setStack((st) => [...st, s]); window.scrollTo(0, 0); };
+  const top = useRef<HTMLElement>(null);
+  const go = (s: Screen) => { setStack((st) => [...st, s]); top.current?.parentElement?.scrollTo(0, 0); };
   const back = () => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st));
+  /** a saved song's track: its song in the Song tab */
+  const editSong = (folder: string) => {
+    const song = lib?.songs[folder];
+    if (!song) return;
+    void import('../shell/songStore').then(({ setSongDraft }) => { setSongDraft({ song, folder }); goTab('song'); });
+  };
 
   // the library: loaded once, saved a moment after each change
   useEffect(() => { void loadLibrary().then(setLib); }, []);
@@ -130,11 +144,8 @@ export default function Workshop({ lang, langSwitch, onHome, start }: { lang: La
 
   const header = (
     <header className="ws-head">
-      {stack.length > 1 ? <button onClick={back} aria-label={t.back}>‹</button> : <span className="ws-brand">{t.title}</span>}
-      <span className="ws-head-title">{stack.length > 1 ? screenTitle(screen, t, lib) : ''}</span>
-      {/* {screen.s !== 'tuner' && <button onClick={() => go({ s: 'tuner' })} aria-label={t.tuner}>𝄞</button>} */}
-      <button onClick={onHome}>{t.home}</button>
-      {langSwitch}
+      {stack.length > 1 && <button onClick={back} aria-label={t.back}>‹</button>}
+      <span className="ws-head-title">{screenTitle(screen, t, lib) || t.title}</span>
     </header>
   );
 
@@ -146,11 +157,9 @@ export default function Workshop({ lang, langSwitch, onHome, start }: { lang: La
       body = (
         <nav className="ws-menu">
           <button onClick={() => go({ s: 'riff' })}><Music aria-hidden />{riffLabel(lang)}</button>
-          <button onClick={() => go({ s: 'setlists' })}><ListMusic aria-hidden />{t.setlists}</button>
           <button onClick={() => go({ s: 'tracks' })}><Disc3 aria-hidden />{t.tracks}</button>
           <button onClick={() => go({ s: 'fretboard' })}><Guitar aria-hidden />{t.fretboard}</button>
           <button onClick={() => go({ s: 'tuner' })}><Gauge aria-hidden />{t.tuner}</button>
-          <button onClick={() => go({ s: 'sketches' })}><Sparkles aria-hidden />{t.sketches}</button>
           <button onClick={() => go({ s: 'grooves' })}><Workflow aria-hidden />{t.grooves}</button>
           <button onClick={() => go({ s: 'artists' })}><Users aria-hidden />{t.artists}</button>
           <button onClick={() => go({ s: 'about' })}><CircleHelp aria-hidden />{t.about}</button>
@@ -179,13 +188,21 @@ export default function Workshop({ lang, langSwitch, onHome, start }: { lang: La
     case 'track':
       body = <TrackScreen t={t} lang={lang} lib={lib} folder={screen.folder} cat={cat} setLib={setLib} update={update}
         fretboard={() => go({ s: 'fretboard', folder: screen.folder })} deleted={back}
-        editRiff={lib.riffs[screen.folder] ? () => go({ s: 'riff', folder: screen.folder }) : undefined} />;
+        editRiff={lib.riffs[screen.folder] ? () => go({ s: 'riff', folder: screen.folder }) : undefined}
+        editSong={lib.songs[screen.folder] ? () => editSong(screen.folder) : undefined} />;
       break;
     case 'riff':
       body = (
         <Suspense fallback={<p className="ws-dim">{t.loading}</p>}>
           <RiffScreen key={screen.folder ?? ''} lang={lang} lib={lib} setLib={setLib} folder={screen.folder}
             openTrack={(folder) => go({ s: 'track', folder })} />
+        </Suspense>
+      );
+      break;
+    case 'song':
+      body = (
+        <Suspense fallback={<p className="ws-dim">{t.loading}</p>}>
+          <SongScreen lang={lang} lib={lib} setLib={setLib} openTrack={(folder) => { goTab('setlists'); setStacks((all) => ({ ...all, setlists: [ROOTS.setlists, { s: 'track', folder }] })); }} />
         </Suspense>
       );
       break;
@@ -234,7 +251,7 @@ export default function Workshop({ lang, langSwitch, onHome, start }: { lang: La
   }
 
   return (
-    <main className="ws">
+    <main className="ws" ref={top}>
       {header}
       {saveFailed && <p className="warn">{t.storageFail}</p>}
       {body}
@@ -250,6 +267,7 @@ function screenTitle(s: Screen, t: WTexts, lib?: Library): string {
     case 'track': return lib?.tracks.find((x) => x.folder === s.folder)?.title ?? s.folder;
     case 'fretboard': return t.fretboard;
     case 'tuner': return t.tuner;
+    case 'song': return t.title === 'Atelier' ? 'Morceau' : 'Song';
     case 'riff': return s.folder ? lib?.tracks.find((x) => x.folder === s.folder)?.title ?? 'Riff' : 'Riff';
     case 'artists': return t.artists;
     case 'about': return t.about;

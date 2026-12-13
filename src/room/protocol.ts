@@ -92,7 +92,7 @@ export const EMOJIS = ['🔥', '😍', '🤯', '👏', '🚀', '🌀', '💜', '
 export const MAX_PLACES = 64;
 /** a jam riff (jr): at most 4 bars of 16ths, 128 notes */
 export const MAX_RIFF_STEPS = 64;
-export const MAX_RIFF_NOTES = 128;
+export const MAX_RIFF_NOTES = 256;
 /** the own animations a phone can pick (ja): 0 none, 1 eye, 2 dot, 3 kaleidoscope */
 export const ANIMS = 4;
 
@@ -162,7 +162,7 @@ export function parsePhoneMessage(raw: string): PhoneMessage | undefined {
         if (!Array.isArray(x) || x.length !== 4 || !x.every((v) => typeof v === 'number' && Number.isInteger(v))) return undefined;
         const [step, len, key, vel] = x as number[];
         if (step < 0 || step >= steps || len < 1 || len > steps || key < 0 || key > 127 || vel < 1 || vel > 127) return undefined;
-        n.push([step, len, key, vel]);
+        n.push([step, Math.min(len, steps - step), key, vel]); // a note never runs past the loop's end
       }
       return { t: 'jr', n, s: steps };
     }

@@ -8,7 +8,7 @@
   The online Jam's visuals (2026-11-26): a room player's Hydra code runs HERE, in an <iframe sandbox="allow-scripts">
   (no allow-same-origin): an opaque origin that can't read the Reymenta page, its storage or its connection.
   Messages from the parent page only (event.source === parent):
-    {type:'code', code}            run this code (the room's latest)
+    {type:'code', code}            run this code (the room's latest; empty or only comments: DEFAULT, 2026-12-13)
     {type:'hit', ch, note, v}      a note of the room just sounded: room.kick, room.snare, room.hat, room.bass... jump
                                    to v (0..1) and fall back (Hydra code reads them as () => room.kick)
     {type:'clear'}                 black
@@ -61,8 +61,24 @@
     post({ type: 'error', message: 'WebGL: ' + (e && e.message || e) });
   }
 
+  // nobody sent code yet, or empty code: a slow violet flower that breathes with the room (the kick swells it, the
+  // bass bends it, the keys add petals, the hats sparkle), trails fed back so it never goes black
+  const DEFAULT = `
+voronoi(5, 0.15, 0.3)
+  .color(0.7, 0.25, 1.1)
+  .modulateRotate(osc(2, 0.03), () => 0.3 + room.bass * 0.9)
+  .add(shape(48, () => 0.22 + room.kick * 0.25, 0.35).color(1, 0.45, 0.8).scale(1, () => innerHeight / innerWidth), 0.5)
+  .add(noise(40, 0.2).thresh(() => 0.85 - room.hat * 0.25, 0.05).color(0.8, 0.9, 1), () => room.hat * 0.6)
+  .kaleid(() => 4 + Math.round(room.keys * 4))
+  .rotate(0, 0.02)
+  .blend(src(o0).scale(1.012).rotate(0.003), 0.7)
+  .brightness(() => -0.15 + room.any * 0.15)
+  .out(o0)`;
+  const isEmpty = (code) => !String(code).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').trim();
+
   function run(code) {
     if (!hydra) return;
+    if (isEmpty(code)) code = DEFAULT;
     try {
       hush();
       // the code sees Hydra's globals and `room`; a fresh function each time

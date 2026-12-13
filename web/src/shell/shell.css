@@ -1,0 +1,44 @@
+/* The app's frame (2026-12-13): top bar, the tab's pane, bottom tabs (like the WebApp's on a phone). */
+.shell { height: 100%; display: flex; flex-direction: column; }
+.shell-top { flex: none; display: flex; align-items: center; gap: 8px; padding: max(6px, env(safe-area-inset-top)) 10px 6px;
+  border-bottom: 1px solid #23232b; background: var(--bg); z-index: 5; }
+.shell-play { width: 44px; height: 40px; padding: 0; font-size: 18px; flex: none; }
+.shell-play.on { border-color: #e06c75; color: #e06c75; }
+.shell-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.shell-bpm { display: flex; align-items: center; gap: 2px; flex: none; }
+.shell-bpm button { width: 30px; height: 34px; padding: 0; }
+.shell-bpm input { width: 3.4em; text-align: center; font: inherit; font-size: 16px; color: var(--text); background: #15151b;
+  border: 1px solid #2a2a33; border-radius: 8px; padding: 5px 2px; -moz-appearance: textfield; }
+.shell-bpm input::-webkit-inner-spin-button { display: none; }
+.shell-bpm small { color: var(--dim); margin-left: 2px; }
+.shell-gear { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; flex: none; }
+.shell-gear svg { width: 20px; height: 20px; }
+.shell-body { flex: 1; min-height: 0; position: relative; }
+.shell-pane { position: absolute; inset: 0; overflow-y: auto; }
+.shell-pane[hidden] { display: none; }
+/* the panes' own safe-area paddings belong to the shell's bars now */
+.shell-pane > .play, .shell-pane > .join, .shell-pane > .ws { padding-top: 10px; padding-bottom: 12px; }
+.shell-pane > .join { min-height: 100%; height: auto; }
+.shell-tabs { flex: none; display: flex; border-top: 1px solid #23232b; background: var(--bg); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+.shell-tabs button { flex: 1; border: 0; border-radius: 0; background: none; display: flex; flex-direction: column; align-items: center;
+  gap: 2px; padding: 7px 0 6px; font-size: 11px; color: var(--dim); min-height: 52px; }
+.shell-tabs button svg { width: 22px; height: 22px; }
+.shell-tabs button.on { color: var(--text); box-shadow: inset 0 2px 0 var(--me, #8af); }
+.shell-sheet { position: fixed; inset: 0; z-index: 20; background: #000a; display: flex; align-items: flex-end; justify-content: center; }
+.shell-sheet section { width: min(100%, 560px); max-height: 85%; overflow-y: auto; background: #121218; border: 1px solid #2a2a33;
+  border-radius: 16px 16px 0 0; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; }
+.shell-sheet h2 { margin: 0 0 4px; font-size: 18px; }
+.shell-sheet h3 { margin: 8px 0 0; font-size: 13px; color: var(--dim); font-weight: 600; }
+.shell-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.shell-row > span { flex: 1; }
+.shell-row button.on { border-color: var(--me, #8af); color: var(--text); }
+/* the Song tab */
+.song-sections { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.song-sections li { display: flex; gap: 4px; align-items: stretch; border-radius: 10px; }
+.song-sections li.sel .song-sec { border-color: var(--me, #8af); }
+.song-sections li.now .song-sec { background: #1d2a1d; }
+.song-sec { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; }
+.song-times { display: flex; align-items: center; gap: 2px; }
+.song-times button { width: 34px; padding: 0; }
+.song-times span { min-width: 2.2em; text-align: center; }
+.song-edit { border: 1px solid #2a2a33; border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
