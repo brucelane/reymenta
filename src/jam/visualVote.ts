@@ -7,7 +7,8 @@
 // that folder and someone voted. Ties keep the scene on screen; with no vote left, the weights are left alone (the
 // operator's faders take over). Pure logic: main.ts sends the values (Cinder uniform index, value) and the state.
 
-export interface VisualScene { name: string; weight: number; scene?: number }
+/** own: the scene that draws each phone's own animation (2026-12-13): a phone picking one (ja) is counted in it */
+export interface VisualScene { name: string; weight: number; scene?: number; own?: boolean }
 export interface VisualsConfig { folder: string; sceneUniform?: number; scenes: VisualScene[] }
 
 /** Cinder's iWeight0 index: iWeight<w> = IWEIGHT0 + w. */
@@ -21,11 +22,11 @@ export function parseVisuals(raw: unknown): VisualsConfig | undefined {
   const sceneUniform = Number.isInteger(o.sceneUniform) && (o.sceneUniform as number) >= 0 && (o.sceneUniform as number) < 300
     ? (o.sceneUniform as number) : undefined;
   const scenes = o.scenes.slice(0, 12).flatMap((s) => {
-    const sc = s as { name?: unknown; weight?: unknown; scene?: unknown };
+    const sc = s as { name?: unknown; weight?: unknown; scene?: unknown; own?: unknown };
     if (typeof sc.name !== 'string' || !Number.isInteger(sc.weight) || (sc.weight as number) < 0 || (sc.weight as number) > 8) return [];
     const scene = Number.isInteger(sc.scene) && (sc.scene as number) >= 0 && (sc.scene as number) <= 24 ? (sc.scene as number) : undefined;
     if (scene !== undefined && sceneUniform === undefined) return []; // a scene number needs the uniform that carries it
-    return [{ name: sc.name.slice(0, 24), weight: sc.weight as number, ...(scene !== undefined ? { scene } : {}) }];
+    return [{ name: sc.name.slice(0, 24), weight: sc.weight as number, ...(scene !== undefined ? { scene } : {}), ...(sc.own === true ? { own: true } : {}) }];
   });
   return scenes.length ? { folder: o.folder, ...(sceneUniform !== undefined ? { sceneUniform } : {}), scenes } : undefined;
 }

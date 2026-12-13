@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { gridSize, layout } from '../src/room/layout';
 import { AVATAR_COUNT, avatarFile, avatarFor } from '../src/room/avatars';
 import { nameFor } from '../src/room/names';
-import { parsePhoneMessage } from '../src/room/protocol';
-import { AUD, EMOJI_FADE_MS, EMOJI_SLOTS, Room, TIMEOUT_MS, laneValue } from '../src/room/room';
+import { ANIMS, parsePhoneMessage } from '../src/room/protocol';
+import { AUD, EMOJI_FADE_MS, EMOJI_SLOTS, Room, TIMEOUT_MS, laneValue, lookValue } from '../src/room/room';
 
 test('grid sizes follow 1 / row of 3 / 3x3 / 4x4', () => {
   assert.deepEqual(gridSize(1), { cols: 1, rows: 1 });
@@ -73,9 +73,20 @@ test('each of the first phones gets its own look in iAud16..31 (finger while tou
   room.receive('a', { t: 'in', tx: 1, ty: -1 }, 10);
   room.receive('b', { t: 'in', to: 1, px: 0.2, py: 0.9 }, 10);
   const v = room.aggregates(20);
-  assert.deepEqual([v[AUD.look], v[AUD.look + 1]], [1, 0]);
-  assert.deepEqual([v[AUD.look + 2], v[AUD.look + 3]], [0.2, 0.9]);
-  assert.equal(v[AUD.look + 4], 0.5, 'nobody in slot 3: straight ahead');
+  // x carries the phone's own animation since 2026-12-13 (none here): decoded as the shaders do
+  const dec = (x: number) => { const r = Math.round(x * 10000) / 10000; return [Math.floor(r * 4), Math.max(0, Math.round(((r * 4) % 1 - 0.001) / 0.998 * 100) / 100) + 0]; };
+  assert.deepEqual([dec(v[AUD.look]), v[AUD.look + 1]], [[0, 1], 0]);
+  assert.deepEqual([dec(v[AUD.look + 2]), v[AUD.look + 3]], [[0, 0.2], 0.9]);
+  assert.deepEqual(dec(v[AUD.look + 4]), [0, 0.5], 'nobody in slot 3: straight ahead');
+  assert.equal(v[AUD.look + 5], 0.5);
+  // its own animation (ja): every kind at both ends of x survives the 4-decimal rounding on the way to Cinder
+  for (let k = 0; k < ANIMS; k++) for (const x of [0, 0.37, 1]) assert.deepEqual(dec(lookValue(k, x)), [k, x]);
+  assert.equal(room.setAnim('b', 2), true);
+  assert.deepEqual(dec(room.aggregates(30)[AUD.look + 2]), [2, 0.2]);
+  assert.equal(room.setAnim('b', 9), false);
+  assert.equal(room.setAnim('nobody', 1), false);
+  assert.deepEqual(parsePhoneMessage('{"t":"ja","k":3}'), { t: 'ja', k: 3 });
+  assert.equal(parsePhoneMessage('{"t":"ja","k":4}'), undefined);
 });
 
 test('room: each tap rises as the sender\'s avatar, one lane per avatar in iAud9..15, fading', () => {

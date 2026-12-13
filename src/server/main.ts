@@ -282,13 +282,29 @@ function sendVisuals(only?: string) {
   if (!msg) return;
   for (const id of jamPhones) if (!only || id === only) sendTo(id, msg);
 }
+/** What runs now (2026-12-13): Live (a Link peer on TSWebsocketServer's clock), the show (Cinder's transport fresh). */
+function roomFlags(): { lv?: 1; sh?: 1 } {
+  return { ...((liveClock.state()?.peers ?? 0) > 0 ? { lv: 1 as const } : {}), ...(tabFollow.cinderAlive ? { sh: 1 as const } : {}) };
+}
+let lastFlags = '';
 function sendJamState(only?: string) {
   if (!jam) return;
-  for (const id of jamPhones) if (!only || id === only) sendTo(id, jam.state(id));
+  const flags = roomFlags();
+  for (const id of jamPhones) if (!only || id === only) sendTo(id, { ...jam.state(id), ...flags });
 }
 function onJam(id: string, msg: ReturnType<typeof parsePhoneMessage>) {
+  if (msg?.t === 'ja') {
+    // my own animation on the projector (2026-12-13): no vote, but picking one puts the projector on the scene that
+    // draws everyone's (jam.json "own": true) while Cinder plays the jam's folder; works with no jam file too
+    if (room.setAnim(id, msg.k) && visuals) {
+      const own = visuals.cfg.scenes.findIndex((x) => x.own);
+      if (own >= 0 && visuals.vote(id, msg.k > 0 ? own : -1)) log(`jam visuals: ${visuals.cfg.scenes[visuals.current]?.name ?? 'none'}`);
+      sendVisuals();
+    }
+    return;
+  }
   if (!msg || !jam) {
-    if (msg?.t === 'jam' && msg.on) sendTo(id, { t: 'jam', on: false, title: '', root: 0, mode: 'minor', steps: [], bpm: 120, link: false, tracks: [], mine: -1 });
+    if (msg?.t === 'jam' && msg.on) sendTo(id, { t: 'jam', on: false, title: '', root: 0, mode: 'minor', steps: [], bpm: 120, link: false, tracks: [], mine: -1, ...roomFlags() });
     return;
   }
   switch (msg.t) {
@@ -310,6 +326,7 @@ function onJam(id: string, msg: ReturnType<typeof parsePhoneMessage>) {
     case 'jk': jam.knob(id, msg.k, msg.v); break;
     case 'jx': jam.xy(id, msg.x, msg.y); break;
     case 'jc': jam.clip(id, msg.c); break;
+    case 'jr': if (jam.riff(id, msg.n, msg.s)) { jamDirty = true; sendJamState(id); } break;
     default: break;
   }
 }
@@ -441,7 +458,7 @@ const http = createServer((req, res) => {
   res.writeHead(404).end();
 });
 
-const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 1024 });
+const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 4096 }); // 4 KB since 2026-12-13: a 4-bar jam riff (jr) is up to ~2 KB
 wss.on('connection', (ws) => {
   let id: string | undefined;
   let windowStart = Date.now();
@@ -510,6 +527,9 @@ setInterval(() => {
       const b = jam.beat();
       for (const id of jamPhones) sendTo(id, b);
     }
+    // Live or the show started or stopped: the phones' lists change
+    const flags = JSON.stringify(roomFlags());
+    if (flags !== lastFlags) { lastFlags = flags; jamDirty = true; }
     if (jamDirty && now - lastJamState >= 500) { lastJamState = now; jamDirty = false; sendJamState(); }
   }
   // the tab clock once a second while the song plays (phones extrapolate in between)

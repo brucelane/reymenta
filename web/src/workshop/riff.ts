@@ -145,6 +145,32 @@ export function riffCode(r: Riff, title = 'riff'): string {
   return parts.length ? `${head}stack(\n${parts.join(',\n')}\n)\n` : `${head}silence\n`;
 }
 
+/** The riff as one player's part in the online jam's room (2026-12-13): `$: stack(...)` with no tempo line (the room's
+ *  tempo wins), "" when empty. */
+export function riffPart(r: Riff): string {
+  const code = riffCode(r);
+  const at = code.indexOf('stack(');
+  return at < 0 ? '' : `// riff\n$: ${code.slice(at).trim()}`;
+}
+
+/** GM drum keys for the riff's drum voices (Live's drum racks follow them). */
+export const GM_DRUMS: Record<string, number> = { bd: 36, rim: 37, sd: 38, cp: 39, hh: 42, lt: 45, oh: 46, mt: 47, cr: 49, ht: 50, rd: 51 };
+
+/** The riff as MIDI notes for the show's jam (2026-12-13): [step, length in steps, key, velocity 1..127], every part
+ *  (the bass tab and the piano roll on a notes track, the drums as GM keys), sorted by step. */
+export function riffMidi(r: Riff): Array<[number, number, number, number]> {
+  const out: Array<[number, number, number, number]> = [];
+  for (const n of [...r.bass, ...r.keys]) out.push([n.step, Math.max(1, n.len), n.key, 100]);
+  r.drums.bars.forEach((bar, b) => {
+    for (const [voice, hits] of Object.entries(bar.hits)) {
+      const key = GM_DRUMS[voice];
+      if (key === undefined || !hits) continue;
+      for (let s = 0; s < hits.length && s < STEPS; s++) if (hits[s] === 'x') out.push([b * STEPS + s, 1, key, 110]);
+    }
+  });
+  return out.sort((a, b) => a[0] - b[0] || a[2] - b[2]);
+}
+
 export const isEmptyRiff = (r: Riff) => !r.bass.length && !r.keys.length && !r.drums.bars.some((b) => Object.values(b.hits).some((h) => h?.includes('x')));
 
 // ---------------------------------------------------------------- validation (library files are untrusted)

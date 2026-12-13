@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { register } from 'node:module';
 import { toggleStep } from '../web/src/workshop/drums';
 import { addSetlist, emptyLibrary, ownSetlists, saveRiff, validateLibrary } from '../web/src/workshop/library';
-import { addRiffBar, fretOf, isReservedProject, keyCell, newRiff, removeRiffBar, riffCode, setBass, toggleKey, validateRiff } from '../web/src/workshop/riff';
+import { addRiffBar, fretOf, isReservedProject, keyCell, newRiff, removeRiffBar, riffCode, riffMidi, riffPart, setBass, toggleKey, validateRiff } from '../web/src/workshop/riff';
 
 register('data:text/javascript,' + encodeURIComponent(`export async function resolve(s, c, next) {
   if (s === "@kabelsalat/web") return { url: "data:text/javascript,export class SalatRepl {}", shortCircuit: true };
@@ -99,4 +99,16 @@ test('riff: saved into my own setlist only, never the artists\' projects', () =>
   assert.ok(typeof back !== 'string');
   assert.equal(back.library.riffs.mylick.bass.length, 6);
   assert.equal(typeof validateRiff({ version: 1, bars: 99 }), 'string');
+});
+
+test('riff for the jams (2026-12-13): MIDI notes (drums as GM keys) and the online room\'s part', () => {
+  const r = lick();
+  const midi = riffMidi(r);
+  assert.ok(midi.length > 0);
+  assert.ok(midi.every(([s, l, k, v]) => s >= 0 && s < r.bars * 16 && l >= 1 && k >= 0 && k < 128 && v > 0));
+  assert.deepEqual(midi.filter(([, , k]) => k < 36).map(([s, , k]) => [s, k]).slice(0, 1), [[r.bass[0].step, r.bass[0].key]]);
+  const part = riffPart(r);
+  assert.match(part, /^\/\/ riff\n\$: stack\(/);
+  assert.doesNotMatch(part, /setcpm/);
+  assert.equal(riffPart(newRiff()), '');
 });

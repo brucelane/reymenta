@@ -4,14 +4,10 @@
 // tab, patch, the riff) in one of my own setlists, never the artists' (riff.ts RESERVED_PROJECTS). Lazy-loaded.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Lang } from '../i18n';
-import { STRING_NAMES, TUNINGS, noteName, type TuningName } from '../../../src/core/songGrid';
-import { KITS, isHit, kitHas, setKit, toggleStep, type DrumVoice } from './drums';
 import { NanoDrums } from './NanoDrums';
+import RiffGrid, { type RiffPartName } from './RiffGrid';
 import { addSetlist, ownSetlists, saveRiff, type Library } from './library';
-import {
-  KEYS_SOUNDS, MAX_RIFF_BARS, RIFF_LENGTHS, STEPS, addRiffBar, bassAt, fretOf, isEmptyRiff, isReservedProject, keyCell,
-  newRiff, removeRiffBar, riffCode, setBass, toggleKey, validateRiff, type Riff,
-} from './riff';
+import { STEPS, isEmptyRiff, isReservedProject, newRiff, riffCode, validateRiff, type Riff } from './riff';
 import { cycle, engineState, playRaw, stop, subscribe, updateRaw } from './strudelEngine';
 
 const T = {
@@ -41,9 +37,6 @@ const T = {
 export const riffMenuLabel = (lang: Lang) => (lang === 'fr' ? 'Riff (basse, clavier, batterie)' : 'Riff (bass, keys, drums)');
 
 const DRAFT = 'ws:riffDraft';
-const DRUM_ROWS: DrumVoice[] = ['bd', 'sd', 'hh', 'oh', 'cp', 'rim', 'lt', 'mt', 'ht', 'cr', 'rd'];
-const BLACK = new Set([1, 3, 6, 8, 10]);
-type Part = 'bass' | 'keys' | 'drums';
 
 function loadDraft(): Riff | undefined {
   try {
@@ -59,10 +52,7 @@ export default function RiffScreen({ lang, lib, setLib, folder, openTrack }: {
   const t = T[lang];
   const track = folder ? lib.tracks.find((x) => x.folder === folder) : undefined;
   const [riff, setRiff] = useState<Riff>(() => (folder && lib.riffs[folder]) || loadDraft() || newRiff());
-  const [part, setPart] = useState<Part>('bass');
-  const [fret, setFret] = useState(3);
-  const [len, setLen] = useState(2);
-  const [keysLow, setKeysLow] = useState(48);
+  const [part, setPart] = useState<RiffPartName>('bass');
   const [playing, setPlaying] = useState(false);
   const [now, setNow] = useState(-1);
   const [error, setError] = useState('');
@@ -122,114 +112,14 @@ export default function RiffScreen({ lang, lib, setLib, folder, openTrack }: {
     setSaved({ folder: r.folder, setlist: r.library.setlists.find((s) => s.name === target)?.title ?? '' });
   };
 
-  const total = riff.bars * STEPS;
-  const steps = Array.from({ length: total }, (_, s) => s);
-  const cols = { gridTemplateColumns: `3em repeat(${total}, minmax(22px, 1fr))` };
-  const cellClass = (s: number, extra = '') => `riff-cell${s % 4 === 0 ? ' beat' : ''}${s % STEPS === 0 ? ' bar' : ''}${s === now ? ' now' : ''}${extra}`;
-
-  let grid: React.ReactNode;
-  if (part === 'bass') {
-    const names = STRING_NAMES[riff.tuning];
-    grid = [3, 2, 1, 0].map((string) => (
-      <div key={string} className="riff-row" style={cols}>
-        <span className="riff-name">{string === 0 && riff.tuning === 'DADG' ? `low ${names[0]}` : names[string]}</span>
-        {steps.map((s) => {
-          const i = bassAt(riff, s, string);
-          const n = i >= 0 ? riff.bass[i] : undefined;
-          const held = !n && riff.bass.some((x) => x.string === string && s > x.step && s < x.step + x.len);
-          return (
-            <button key={s} className={cellClass(s, n ? ' on' : held ? ' hold' : '')}
-              onClick={() => edit((r) => setBass(r, { step: s, string, fret, len }))}>
-              {n ? fretOf(riff, n) : ''}
-            </button>
-          );
-        })}
-      </div>
-    ));
-  } else if (part === 'keys') {
-    const keys = Array.from({ length: 24 }, (_, k) => keysLow + 23 - k);
-    grid = keys.map((key) => (
-      <div key={key} className={`riff-row riff-key${BLACK.has(key % 12) ? ' black' : ''}`} style={cols}>
-        <span className="riff-name">{key % 12 === 0 || key === keys[0] ? noteName(key) : ''}</span>
-        {steps.map((s) => {
-          const c = keyCell(riff, s, key);
-          return <button key={s} className={cellClass(s, c === 'start' ? ' on' : c === 'hold' ? ' hold' : '')}
-            aria-label={`${noteName(key)} ${s + 1}`} onClick={() => edit((r) => toggleKey(r, s, key, len))} />;
-        })}
-      </div>
-    ));
-  } else {
-    grid = DRUM_ROWS.map((v) => (
-      <div key={v} className="riff-row" style={cols}>
-        <span className={`riff-name${kitHas(riff.drums.kit, v) ? '' : ' lacks'}`}>{v}</span>
-        {steps.map((s) => (
-          <button key={s} className={cellClass(s, isHit(riff.drums.bars[Math.floor(s / STEPS)], v, s % STEPS) ? ' on drum' : '')}
-            onClick={() => edit((r) => ({ ...r, drums: toggleStep(r.drums, Math.floor(s / STEPS), v, s % STEPS) }))} />
-        ))}
-      </div>
-    ));
-  }
-
   return (
     <div className="riff">
       <NanoDrums lang={lang} kit={riff.drums.kit} />
-      <div className="ws-seg riff-parts">
-        {(['bass', 'keys', 'drums'] as Part[]).map((p) => (
-          <button key={p} className={part === p ? 'on' : ''} onClick={() => setPart(p)}>{t[p]}</button>
-        ))}
-      </div>
-      <div className="riff-bar">
+      <RiffGrid lang={lang} riff={riff} edit={edit} parts={['bass', 'keys', 'drums']} part={part} setPart={setPart} now={now}>
         <button className="ws-play" onClick={play}>{playing ? t.stop : t.play}</button>
         <label>{t.bpm} <input type="number" min={40} max={240} value={riff.bpm} style={{ width: '4.5em' }}
           onChange={(e) => { const v = Number(e.target.value); if (v >= 20 && v <= 300) edit((r) => ({ ...r, bpm: v })); }} /></label>
-        <button title={t.addBarTitle} disabled={riff.bars >= MAX_RIFF_BARS} onClick={() => edit(addRiffBar)}>{t.addBar}</button>
-        <button disabled={riff.bars <= 1} onClick={() => edit(removeRiffBar)}>{t.removeBar}</button>
-        <span className="ws-dim">{t.bars(riff.bars)}</span>
-      </div>
-
-      {part === 'bass' && (
-        <div className="riff-bar">
-          <select value={riff.tuning} onChange={(e) => {
-            const tuning = e.target.value as TuningName;
-            // the notes keep their place on the neck (string + fret), the low string retuned
-            edit((r) => ({ ...r, tuning, bass: r.bass.map((n) => ({ ...n, key: TUNINGS[tuning][n.string ?? 0] + fretOf(r, n) })) }));
-          }}>
-            <option value="EADG">E A D G</option><option value="DADG">D A D G</option>
-          </select>
-          <span className="ws-dim">{t.fret}</span>
-          <div className="riff-frets">
-            {Array.from({ length: 13 }, (_, f) => (
-              <button key={f} className={`${fret === f ? 'on' : ''}${f > 9 ? ' far' : f > 5 ? ' mid' : ''}`} onClick={() => setFret(f)}>{f}</button>
-            ))}
-          </div>
-        </div>
-      )}
-      {part === 'keys' && (
-        <div className="riff-bar">
-          <span className="ws-dim">{t.octave}</span>
-          <button disabled={keysLow <= 24} onClick={() => setKeysLow((k) => k - 12)}>▼</button>
-          <button disabled={keysLow >= 84} onClick={() => setKeysLow((k) => k + 12)}>▲</button>
-          <label>{t.sound} <select value={riff.keysSound} onChange={(e) => edit((r) => ({ ...r, keysSound: e.target.value }))}>
-            {KEYS_SOUNDS.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select></label>
-        </div>
-      )}
-      {part === 'drums' && (
-        <div className="riff-bar">
-          <label>{t.kit} <select value={riff.drums.kit} onChange={(e) => edit((r) => ({ ...r, drums: setKit(r.drums, e.target.value) }))}>
-            {KITS.map((k) => <option key={k.id} value={k.id}>{k.id}</option>)}
-          </select></label>
-        </div>
-      )}
-      {part !== 'drums' && (
-        <div className="riff-bar ws-lengths">
-          <span className="ws-dim">{t.length}</span>
-          {RIFF_LENGTHS.map((l, i) => <button key={l} className={len === l ? 'on' : ''} onClick={() => setLen(l)}>{t.lengths[i]}</button>)}
-        </div>
-      )}
-      <p className="ws-dim ws-small">{part === 'bass' ? t.tapHint : part === 'keys' ? t.keysHint : ''}</p>
-
-      <div className="riff-grid-wrap"><div className="riff-grid">{grid}</div></div>
+      </RiffGrid>
 
       <div className="ws-picker riff-save">
         <input placeholder={t.titlePh} value={title} onChange={(e) => setTitle(e.target.value)} />

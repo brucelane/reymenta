@@ -44,3 +44,8 @@
 /* .play its own stacking context: the canvas (z-index -1) sits above the page's background, under the jam */
 .play:has(.jam-vis) { position: relative; z-index: 0; }
 .jam-tracks .jam-visual { border-color: var(--me, #8af); }
+/* an instrument's tabs (2026-12-13): Play | Riff | Song... */
+.jam-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+.jam-tabs button { flex: 1; min-width: 5em; padding: 8px 10px; border-radius: 10px; border: 1px solid #ffffff33; background: #ffffff10; color: inherit; font-size: 15px; }
+.jam-tabs button.on { background: hsl(var(--hue, 220) 70% 55%); border-color: transparent; color: #000; font-weight: 600; }
+.room-riff { background: #0c0c10cc; border-radius: 12px; padding: 8px; }

@@ -2,7 +2,10 @@
 // play it: pads over the scale (coloured by degree, the root in the track's colour), drum pads, the clips the
 // organiser allows, knobs (an XY pad for an effect with two). Everything goes to the audience server (src/jam),
 // which plays it in Live on Link's beat. A beat pulse at the top (Link's beat, or the jam's tempo without Link).
-import { useEffect, useRef, useState } from 'react';
+// 2026-12-13 (one room, the user: "too many menus; each role gets all the features"): the list holds the instruments
+// and the caller's other roles (visuals, code); an instrument opens on tabs: Play (pads, clips, knobs) + the caller's
+// (riff, song...). The show's room (App) and the online room (OnlineJam) both use it.
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { JamBeatMsg, JamStateMsg } from '../../../src/room/protocol';
 import type { Lang } from '../i18n';
 import { drumPadFor, useNanoPad, useNanoLastNote, type NanoEvent } from '../nanopad';
@@ -19,28 +22,31 @@ const MODE_NAMES: Record<string, { fr: string; en: string }> = {
 };
 const TEXTS = {
   fr: {
-    pick: 'Choisissez votre piste', change: 'Changer de piste', closed: "Le jam n'est pas encore ouvert : il commence quand l'organisateur le lance.",
+    pick: 'Choisissez votre instrument', change: 'Changer', play: 'Jouer', closed: "Le jam n'est pas encore ouvert : il commence quand l'organisateur le lance.",
     none: "Pas de jam sur ce serveur.", players: (n: number) => (n ? `${n} joueur${n > 1 ? 's' : ''}` : 'libre'),
     kinds: { notes: 'instrument', drums: 'batterie', fx: 'effet' } as Record<string, string>,
-    clips: 'Lancer', knobs: 'Réglages', noLink: 'sans Link : tempo du jam', link: 'Link', leave: 'Quitter le jam',
-    hint: 'Les notes partent sur le temps : jouez, tout reste en place.',
-    visuals: 'Visuels', visPad: "Piloter l'image", visPadSub: "votre doigt et l'inclinaison du téléphone bougent votre œil et les formes à l'écran",
-    visEmo: 'Mon avatar', visEmoSub: "votre dessin monte sur l'écran à chaque appui",
+    clips: 'Lancer', knobs: 'Réglages', noLink: 'sans Link : tempo du jam', link: 'Link',
+    hint: 'Les notes partent sur le temps : jouez, tout reste en place.', others: 'Image et code', loop: 'boucle',
+    noLive: "Ableton Live n'est pas lancé : les instruments arrivent quand il tourne.",
     nano: 'nanoPAD branché', nanoDrums: 'nanoPAD : choisissez une batterie pour jouer sur ses pads', nanoXY: 'pad X-Y = coupe-bas / coupe-haut',
   },
   en: {
-    pick: 'Pick your track', change: 'Change track', closed: "The jam isn't open yet: it starts when the organiser starts it.",
+    pick: 'Pick your instrument', change: 'Change', play: 'Play', closed: "The jam isn't open yet: it starts when the organiser starts it.",
     none: 'No jam on this server.', players: (n: number) => (n ? `${n} player${n > 1 ? 's' : ''}` : 'free'),
     kinds: { notes: 'instrument', drums: 'drums', fx: 'effect' } as Record<string, string>,
-    clips: 'Launch', knobs: 'Controls', noLink: 'no Link: the jam’s tempo', link: 'Link', leave: 'Leave the jam',
-    hint: 'Notes land on the beat: play, everything stays in time.',
-    visuals: 'Visuals', visPad: 'Steer the picture', visPadSub: "your finger and the phone's tilt move your eye and the shapes on the screen",
-    visEmo: 'My avatar', visEmoSub: 'your drawing rises on the screen at each tap',
+    clips: 'Launch', knobs: 'Controls', noLink: 'no Link: the jam’s tempo', link: 'Link',
+    hint: 'Notes land on the beat: play, everything stays in time.', others: 'Picture and code', loop: 'loop',
+    noLive: "Ableton Live isn't running: the instruments come when it does.",
     nano: 'nanoPAD connected', nanoDrums: 'nanoPAD: pick a drums track to play on its pads', nanoXY: 'X-Y pad = low cut / high cut',
   },
 };
 
 type Send = (m: unknown) => void;
+export type JamTrack = JamStateMsg['tracks'][number];
+/** a role besides the instruments (the caller shows it): the picture, the avatar, Hydra, Strudel... */
+export interface JamRole { id: string; icon: string; name: string; sub: string }
+/** a tab of an instrument, after Play */
+export interface JamTab { id: string; label: string; node: ReactNode }
 
 /** A degree's colour: the root in the track's colour, the others around the hue circle. */
 function degreeColor(degree: number, count: number, trackColor: string): string {
@@ -48,18 +54,44 @@ function degreeColor(degree: number, count: number, trackColor: string): string 
   return `hsl(${Math.round((degree / count) * 300 + 30)} 65% 52%)`;
 }
 
-export default function JamView({ lang, state, beat, send, onLeave, onVisual }: {
-  lang: Lang; state?: JamStateMsg; beat?: { msg: JamBeatMsg; at: number }; send: Send; onLeave: () => void;
-  /** an audio-visual jam (2026-11-28): the visual roles after the tracks, shown by App (the touch pad, the emojis) */
-  onVisual?: (kind: 'pad' | 'emojis') => void;
+export default function JamView({ lang, state, beat, send, roles = [], onRole, tabs, needLive = false, rolesNote }: {
+  lang: Lang; state?: JamStateMsg; beat?: { msg: JamBeatMsg; at: number }; send: Send;
+  /** the other roles, listed after the instruments (picked: onRole, the caller shows it instead of this view) */
+  roles?: JamRole[]; onRole?: (id: string) => void;
+  /** an instrument's tabs after Play (riff, song...) */
+  tabs?: (track: JamTrack, index: number) => JamTab[];
+  /** the show's room (2026-12-13): the instruments only while Live runs (state.lv) or the organiser opened the jam */
+  needLive?: boolean;
+  /** said under the roles (none offered: why) */
+  rolesNote?: string;
 }) {
   const t = TEXTS[lang];
   const names = lang === 'fr' ? NAMES_FR : NAMES;
   const nano = useNanoJam(state, send);
   const nanoLast = useNanoLastNote();
-  if (!state) return <p className="jam-msg">…</p>;
-  if (!state.tracks.length) return <section className="jam"><p className="jam-msg">{t.none}</p><button onClick={onLeave}>{t.leave}</button></section>;
+  const [tabId, setTabId] = useState('play');
+  const trackKey = state?.mine ?? -1;
+  useEffect(() => setTabId('play'), [trackKey]);
+  const roleList = roles.length > 0 ? (
+    <>
+      <h2>{t.others}</h2>
+      <div className="jam-tracks">
+        {roles.map((r) => (
+          <button key={r.id} className="jam-visual" onClick={() => onRole?.(r.id)}>
+            <b>{r.icon} {r.name}</b>
+            <span className="jam-dim">{r.sub}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  ) : rolesNote ? <p className="jam-dim">{rolesNote}</p> : null;
+  if (!state) return <section className="jam"><p className="jam-msg">…</p>{roleList}</section>;
+  if (!state.tracks.length) return <section className="jam"><p className="jam-msg">{t.none}</p>{roleList}</section>;
+  // no Live: no instruments to offer (the roles stay)
+  if (needLive && !state.on && !state.lv) return <section className="jam"><p className="jam-msg">{t.noLive}</p>{roleList}</section>;
   const track = state.mine >= 0 ? state.tracks[state.mine] : undefined;
+  const extra = track && tabs ? tabs(track, state.mine) : [];
+  const tab = extra.find((x) => x.id === tabId);
   const scale = `${names[state.root]} ${MODE_NAMES[state.mode]?.[lang] ?? state.mode}`;
 
   return (
@@ -81,26 +113,11 @@ export default function JamView({ lang, state, beat, send, onLeave, onVisual }: 
             {state.tracks.map((tr, i) => (
               <button key={i} style={{ borderColor: tr.c }} onClick={() => send({ t: 'jt', k: i })}>
                 <b style={{ color: tr.c }}>{tr.n}</b>
-                <span className="jam-dim">{t.kinds[tr.k] ?? tr.k} · {t.players(tr.p)}</span>
+                <span className="jam-dim">{t.kinds[tr.k] ?? tr.k} · {t.players(tr.p)}{tr.r ? ` · ${tr.r} ${t.loop}` : ''}</span>
               </button>
             ))}
           </div>
-          {onVisual && (
-            <>
-              <h2>{t.visuals}</h2>
-              <div className="jam-tracks">
-                <button className="jam-visual" onClick={() => onVisual('pad')}>
-                  <b>👆 {t.visPad}</b>
-                  <span className="jam-dim">{t.visPadSub}</span>
-                </button>
-                <button className="jam-visual" onClick={() => onVisual('emojis')}>
-                  <b>🙂 {t.visEmo}</b>
-                  <span className="jam-dim">{t.visEmoSub}</span>
-                </button>
-              </div>
-            </>
-          )}
-          <button className="jam-leave" onClick={onLeave}>{t.leave}</button>
+          {roleList}
         </>
       ) : (
         <>
@@ -109,6 +126,14 @@ export default function JamView({ lang, state, beat, send, onLeave, onVisual }: 
             <span className="jam-dim">{t.players(track.p)}</span>
             <button onClick={() => send({ t: 'jt', k: -1 })}>{t.change}</button>
           </div>
+          {extra.length > 0 && (
+            <nav className="jam-tabs" role="tablist">
+              {[{ id: 'play', label: t.play }, ...extra].map((x) => (
+                <button key={x.id} role="tab" aria-selected={(tab?.id ?? 'play') === x.id} className={(tab?.id ?? 'play') === x.id ? 'on' : ''} onClick={() => setTabId(x.id)}>{x.label}</button>
+              ))}
+            </nav>
+          )}
+          {tab ? tab.node : <>
           {track.k === 'notes' && <NotePads track={track} steps={state.steps} names={names} send={send} disabled={!state.on} />}
           {track.k === 'drums' && track.pads.length > 0 && <DrumPads track={track} send={send} disabled={!state.on} ext={nano.down} />}
           {track.clips.length > 0 && (
@@ -129,6 +154,7 @@ export default function JamView({ lang, state, beat, send, onLeave, onVisual }: 
             </div>
           )}
           <p className="jam-dim">{t.hint}</p>
+          </>}
         </>
       )}
     </section>

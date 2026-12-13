@@ -5,7 +5,7 @@
 import { layout, type Place } from './layout';
 import { avatarFor } from './avatars';
 import { nameFor } from './names';
-import { EMOJIS, MAX_PLACES, type PhoneMessage, type ServerMessage } from './protocol';
+import { ANIMS, EMOJIS, MAX_PLACES, type PhoneMessage, type ServerMessage } from './protocol';
 
 /** Cinder uniform index of iAud0. */
 export const IAUD0 = 260;
@@ -28,6 +28,8 @@ export const AUD = {
                  // Absolute (not per room size): one tap = one avatar on screen. iAud5 counts every tap (room activity).
   look: 16,      // 16..31: the first PER_PHONE_LOOK phones' own look, x then y (2026-11-16): finger while touching,
                  // else tilt; 0.5 = straight ahead. Slot order = join order = the eyes' order in the shaders.
+                 // Since 2026-12-13 the x value also carries the phone's own animation (lookValue): (anim + 0.001 +
+                 // x * 0.998) / ANIMS; shaders: anim = floor(v * 4), x = (fract(v * 4) - 0.001) / 0.998.
 } as const;
 
 /** How many phones get their own look in iAud16..31 (2 values each). */
@@ -59,7 +61,13 @@ export interface Participant {
   lastSeen: number;
   lastEmoji: number;
   tx: number; ty: number; sh: number; to: 0 | 1; px: number; py: number;
+  /** its own animation on the projector (protocol ANIMS: 0 none, 1 eye, 2 dot, 3 kaleidoscope) */
+  anim: number;
 }
+
+/** A phone's look x with its own animation packed in (AUD.look). Rounded to 4 decimals on the way to Cinder: the
+ *  0.001 margin keeps the animation's floor right at x = 0. */
+export const lookValue = (anim: number, x: number) => (anim + 0.001 + Math.min(1, Math.max(0, x)) * 0.998) / ANIMS;
 
 export interface Outgoing { id: string; msg: ServerMessage }
 
@@ -79,6 +87,14 @@ export class Room {
   places(): Place[] { return layout(this.people.length); }
 
   /** Handles a phone message; returns the messages to send (to that phone, or to everyone on a layout change). */
+  /** A phone's own animation (ja). False when the phone isn't in the room. */
+  setAnim(id: string, anim: number): boolean {
+    const p = this.people.find((q) => q.id === id);
+    if (!p || !Number.isInteger(anim) || anim < 0 || anim >= ANIMS) return false;
+    p.anim = anim;
+    return true;
+  }
+
   receive(id: string, msg: PhoneMessage, now: number): Outgoing[] {
     if (msg.t === 'hello') return this.join(id, msg.lang, msg.hue, now);
     const p = this.people.find((q) => q.id === id);
@@ -125,7 +141,7 @@ export class Room {
       p = {
         id, lang, name: { fr: n.fr, en: n.en }, hue: hue ?? n.hue,
         avatar: avatarFor(id, new Set(this.people.map((q) => q.avatar))), joined: now, lastSeen: now, lastEmoji: 0,
-        tx: 0, ty: 0, sh: 0, to: 0, px: 0.5, py: 0.5,
+        tx: 0, ty: 0, sh: 0, to: 0, px: 0.5, py: 0.5, anim: 0,
       };
       this.people.push(p);
       layoutChanged = true;
@@ -208,7 +224,7 @@ export class Room {
     });
     for (let i = 0; i < PER_PHONE_LOOK; i++) {
       const p = this.people[i];
-      v[AUD.look + 2 * i] = !p ? 0.5 : p.to ? p.px : (p.tx + 1) / 2;
+      v[AUD.look + 2 * i] = lookValue(p?.anim ?? 0, !p ? 0.5 : p.to ? p.px : (p.tx + 1) / 2);
       v[AUD.look + 2 * i + 1] = !p ? 0.5 : p.to ? p.py : (p.ty + 1) / 2;
     }
     return v.map((x) => Math.min(1, Math.max(0, x)));

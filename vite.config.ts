@@ -11,6 +11,8 @@ import basicSsl from '@vitejs/plugin-basic-ssl';
 // phone's websocket and library are same-origin.
 // `pnpm build` writes dist/ for the SWA.
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+// AUDIENCE_PORT (2026-12-13): another audience server for the dev proxy (a test instance next to the running show)
+const aud = `127.0.0.1:${process.env.AUDIENCE_PORT || 5191}`;
 
 export default defineConfig(({ mode, command }) => ({
   root: 'web',
@@ -27,7 +29,7 @@ export default defineConfig(({ mode, command }) => ({
   server: {
     host: true,
     port: 5192,
-    proxy: { '/ws': { target: 'ws://127.0.0.1:5191', ws: true }, '/api/library': { target: 'http://127.0.0.1:5191' }, '/api/jamjoin': { target: 'http://127.0.0.1:5191' }, '/api/tabclock': { target: 'http://127.0.0.1:5191' } },
+    proxy: { '/ws': { target: `ws://${aud}`, ws: true }, '/api/library': { target: `http://${aud}` }, '/api/jamjoin': { target: `http://${aud}` }, '/api/tabclock': { target: `http://${aud}` } },
   },
   build: {
     outDir: '../dist',

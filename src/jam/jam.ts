@@ -7,6 +7,8 @@
 //   4G delays disappear and everyone plays in time. Without Link they go out at once.
 // - Several phones on a track: a note sounds once while any of them holds it; `voices` caps the notes held.
 // - Knobs (CCs): the average of the phones moving them (each phone's value counts for 15 s after its last move).
+// - Riffs (2026-12-13): a phone's written riff (bass tab, piano roll, drum grid) loops on its track, on Live's beat
+//   (bar lines of the Link beat, else the config's tempo), scheduled a little ahead in tick(); one riff per phone.
 // - Clips: only those the organiser switched on; a short note on `clipChannel`, MIDI-mapped to a clip slot in Live
 //   (Live's own launch quantization keeps them in time). At most one launch per phone every 2 s.
 import { MODES } from '../core/scales';
@@ -30,9 +32,15 @@ export interface JamStateMsg {
   bpm: number;
   link: boolean;
   /** pn: a drum track's pad notes (GM), for a nanoPAD hit to find its pad (2026-12-08) */
-  tracks: Array<{ n: string; k: string; c: string; pads: string[]; pn?: number[]; base: number; knobs: string[]; kv: number[]; clips: Array<[number, string]>; p: number }>;
+  tracks: Array<{ n: string; k: string; c: string; pads: string[]; pn?: number[]; base: number; knobs: string[]; kv: number[]; clips: Array<[number, string]>; p: number; r?: number }>;
   /** the phone's track (-1: none) */
   mine: number;
+  /** a riff of mine loops on my track (2026-12-13) */
+  mr?: 1;
+  /** set by the server (2026-12-13): Ableton Live runs (TSWebsocketServer's Link clock has a peer), the show runs
+   *  (Cinder's transport state is fresh): the phone offers the instruments and the projector's options accordingly */
+  lv?: 1;
+  sh?: 1;
   /** the track the nanoPAD's X-Y pad drives (jam.json "xy": true), -1 none */
   xy?: number;
 }
@@ -44,9 +52,14 @@ export interface JamBeatMsg { t: 'jbeat'; b: number; bpm: number; p: 0 | 1; l?: 
 const MAX_HOLD_MS = 10000;
 const KNOB_WINDOW_MS = 15000;
 const CLIP_COOLDOWN_MS = 2000;
+/** how far ahead the riffs are scheduled (the tick runs every 50 ms) */
+const RIFF_AHEAD_MS = 300;
 
 interface Held { track: number; note: number; at: number }
-interface Player { track: number; held: Map<number, Held>; knobs: Map<string, { v: number; at: number }>; lastClip: number }
+/** a looping riff: notes [step, length, key, velocity] over `steps` 16ths, scheduled up to beat `until` */
+/** `track`: where it plays (kept while the phone goes to a visual role, track -1; another instrument ends it) */
+interface RiffLoop { notes: Array<[number, number, number, number]>; steps: number; until: number; track: number }
+interface Player { track: number; held: Map<number, Held>; knobs: Map<string, { v: number; at: number }>; lastClip: number; riff?: RiffLoop }
 
 export class Jam {
   open: boolean;
@@ -78,7 +91,7 @@ export class Jam {
   pick(id: string, track: number): boolean {
     const p = this.players.get(id);
     if (!p || !Number.isInteger(track) || track < -1 || track >= this.cfg.tracks.length) return false;
-    if (p.track !== track) { this.releaseAll(p); p.knobs.clear(); }
+    if (p.track !== track) { this.releaseAll(p); p.knobs.clear(); if (track >= 0) p.riff = undefined; }
     p.track = track;
     return true;
   }
@@ -101,6 +114,15 @@ export class Jam {
       const velocity = vel !== undefined && vel > 0 && vel <= 1 ? Math.max(1, Math.round(vel * 127)) : t.velocity;
       this.out([{ type: 'noteon', channel: t.channel, note, velocity }], this.quantizeDelay());
     }
+  }
+
+  /** A riff to loop on the phone's track (notes tracks and drums; none: the loop stops). False when refused. */
+  riff(id: string, notes: Array<[number, number, number, number]>, steps: number): boolean {
+    const p = this.players.get(id);
+    if (!p || p.track < 0 || this.cfg.tracks[p.track].kind === 'fx') return false;
+    if (!notes.length) { const had = !!p.riff; p.riff = undefined; return had; }
+    p.riff = { notes, steps, until: -Infinity, track: p.track };
+    return true;
   }
 
   /** A knob moved (0..1). Sent by tick(). */
@@ -163,6 +185,7 @@ export class Jam {
       this.releaseAll(p);
       p.knobs.clear();
       if (p.track >= cfg.tracks.length) p.track = -1;
+      if (p.riff && (p.riff.track >= cfg.tracks.length || cfg.tracks[p.riff.track].kind === 'fx')) p.riff = undefined;
     }
     this.cfg = cfg;
     this.knobValue.clear();
@@ -197,13 +220,45 @@ export class Jam {
       }));
     }
     if (msgs.length) this.out(msgs, 0);
+    if (this.open) this.playRiffs();
+  }
+
+  /** The riffs' notes due within RIFF_AHEAD_MS, each sent with its delay (and its note off after its length). */
+  private playRiffs(): void {
+    const c = this.clock();
+    const bpm = c && c.bpm > 0 ? c.bpm : this.cfg.bpm;
+    const cur = c ? c.beat : (this.now() / 60000) * this.cfg.bpm;
+    const to = cur + (RIFF_AHEAD_MS / 60000) * bpm;
+    const msPerBeat = 60000 / bpm;
+    for (const p of this.players.values()) {
+      const r = p.riff;
+      const t = r ? this.cfg.tracks[r.track] : undefined;
+      if (!r || !t) continue;
+      const loop = r.steps / 4; // beats; the loop starts on multiples of it (bar lines)
+      // a fresh loop, a jump back (Live relocated) or a long gap: from now
+      if (r.until < cur - 0.5 || r.until > to + loop) r.until = cur;
+      for (const [step, len, key, vel] of r.notes) {
+        const off = step / 4;
+        for (let k = Math.ceil((r.until - off) / loop - 1e-9); ; k++) {
+          const at = k * loop + off;
+          if (at >= to) break;
+          if (at < r.until) continue;
+          const delay = Math.max(0, (at - cur) * msPerBeat);
+          this.out([{ type: 'noteon', channel: t.channel, note: key, velocity: vel }], delay);
+          this.out([{ type: 'noteoff', channel: t.channel, note: key }], delay + Math.max(20, (len / 4) * msPerBeat - 15));
+        }
+      }
+      r.until = to;
+    }
   }
 
   /** What a phone is shown. */
   state(id?: string): JamStateMsg {
     const c = this.cfg;
     const counts = c.tracks.map(() => 0);
-    for (const p of this.players.values()) if (p.track >= 0) counts[p.track]++;
+    const riffs = c.tracks.map(() => 0);
+    for (const p of this.players.values()) { if (p.track >= 0) counts[p.track]++; if (p.riff) riffs[p.riff.track]++; }
+    const me = id ? this.players.get(id) : undefined;
     const steps = MODES[c.mode]?.steps ?? [];
     return {
       t: 'jam', on: this.open, title: c.title, root: c.root, mode: c.mode, steps, bpm: this.clock()?.bpm ?? c.bpm, link: !!this.clock(),
@@ -216,8 +271,10 @@ export class Jam {
         kv: t.knobs.map((_, ki) => Math.round((this.knobValue.get(`${ti}:${ki}`) ?? 0.5) * 100) / 100),
         clips: t.clips.flatMap((cl, i) => (cl.on ? [[i, cl.name] as [number, string]] : [])),
         p: counts[ti],
+        ...(riffs[ti] ? { r: riffs[ti] } : {}),
       })),
-      mine: id ? this.players.get(id)?.track ?? -1 : -1,
+      mine: me?.track ?? -1,
+      ...(me?.riff ? { mr: 1 as const } : {}),
       xy: c.tracks.findIndex((t) => t.xy),
     };
   }

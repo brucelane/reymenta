@@ -26,6 +26,12 @@ export type PhoneMessage =
   /** the nanoPAD's X-Y pad (2026-12-08): the jam's "xy" track, x = low cut, y = high cut (0..1) */
   | { t: 'jx'; x: number; y: number }
   | { t: 'jc'; c: number }
+  /** a riff looped on the phone's track (2026-12-13): notes [step, length in steps, key, velocity 1..127] over `s`
+   *  steps (16ths, a bar = 16), on Live's beat; no notes = the loop stops */
+  | { t: 'jr'; n: Array<[number, number, number, number]>; s: number }
+  /** this phone's own animation on the projector (2026-12-13, no vote: each person picks theirs): 0 none, 1 eye,
+   *  2 dot, 3 kaleidoscope (ANIMS) */
+  | { t: 'ja'; k: number }
   /** the Jam's visuals (2026-11-28): this phone's vote for a projector scene (index in jam.json "visuals"), -1 none */
   | { t: 'jv'; s: number };
 
@@ -84,6 +90,11 @@ export const EMOJIS = ['🔥', '😍', '🤯', '👏', '🚀', '🌀', '💜', '
 
 /** Rendered participants (more can join; only these get a place on the projection). */
 export const MAX_PLACES = 64;
+/** a jam riff (jr): at most 4 bars of 16ths, 128 notes */
+export const MAX_RIFF_STEPS = 64;
+export const MAX_RIFF_NOTES = 128;
+/** the own animations a phone can pick (ja): 0 none, 1 eye, 2 dot, 3 kaleidoscope */
+export const ANIMS = 4;
 
 /** Parses and validates a phone message; undefined when it isn't one (anything from a phone is untrusted). */
 export function parsePhoneMessage(raw: string): PhoneMessage | undefined {
@@ -141,6 +152,20 @@ export function parsePhoneMessage(raw: string): PhoneMessage | undefined {
       return typeof o.c === 'number' && Number.isInteger(o.c) && o.c >= 0 && o.c < 16 ? { t: 'jc', c: o.c } : undefined;
     case 'jv':
       return typeof o.s === 'number' && Number.isInteger(o.s) && o.s >= -1 && o.s < 16 ? { t: 'jv', s: o.s } : undefined;
+    case 'ja':
+      return typeof o.k === 'number' && Number.isInteger(o.k) && o.k >= 0 && o.k < ANIMS ? { t: 'ja', k: o.k } : undefined;
+    case 'jr': {
+      const steps = o.s;
+      if (typeof steps !== 'number' || !Number.isInteger(steps) || steps < 16 || steps > MAX_RIFF_STEPS || steps % 16 || !Array.isArray(o.n) || o.n.length > MAX_RIFF_NOTES) return undefined;
+      const n: Array<[number, number, number, number]> = [];
+      for (const x of o.n) {
+        if (!Array.isArray(x) || x.length !== 4 || !x.every((v) => typeof v === 'number' && Number.isInteger(v))) return undefined;
+        const [step, len, key, vel] = x as number[];
+        if (step < 0 || step >= steps || len < 1 || len > steps || key < 0 || key > 127 || vel < 1 || vel > 127) return undefined;
+        n.push([step, len, key, vel]);
+      }
+      return { t: 'jr', n, s: steps };
+    }
     default:
       return undefined;
   }

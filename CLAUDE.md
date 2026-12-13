@@ -577,3 +577,36 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   fresh Live pulse (under 3 s: iTime/iBeat/iBar/iBpm from Live's beat and tempo, even with no folder known), else the
   stopped tab clock, else the free 120 bpm clock as before. Tests 122/122 (jam test updated for `l`). Not tried with
   Live or on a phone.
+- 2026-12-13 (6.12.13.1): **one room, every tool per instrument** (the user: "too many menus, Riff twice; join the show
+  only shows parts of the jams; each role gets all the features; options depending on Live and the show; each person
+  picks their own animation, no vote"). Not tried on real phones or in Cinder/Live yet.
+  - Start screen: **Join** + **Workshop** only. Join opens the show's room (the app, a LAN page, the QR's link, or the
+    show window open on live.brucelane.fr: `/api/join` asked once at start, a 403 "closed" or 503 = online) or the
+    online jam's lobby (whose "closed during the show" now has a "Join the room" button). "Write a riff" left the start
+    screen (the Workshop's menu keeps it).
+  - The Show and the Jam are one room (`App.tsx`): the list = the instruments (`JamView`) then **My animation** and
+    **My avatar**. An instrument opens on tabs: **Play** (pads, clips, knobs) | **Riff** | **Song** (the playing track's
+    bass tab, when it has one; the header's Bass tab button is gone). The online room uses the same list (Visuals =
+    Hydra, Code = Strudel as roles; its role tabs and `DrumGrid.tsx` removed).
+  - **Riff tab** (`web/src/jam/RoomRiff.tsx`): the Workshop's editor, split out as `workshop/RiffGrid.tsx` (RiffScreen
+    uses it too): notes tracks get Tab + Piano roll, drums the grid, up to 4 bars, the draft kept per instrument. Show's
+    room: `{t:"jr", n:[[step,len,key,vel]], s}` (`riffMidi`, drums as GM keys) -> `Jam.riff()` loops it on the
+    player's Live track on the beat's bar lines (Live's clock, else the jam tempo), scheduled 300 ms ahead in `tick()`;
+    it keeps playing while the player is on a visual role, ends with another instrument or no notes; the state has
+    `mr` (mine loops) and per track `r` (loops). Online: `riffPart` = the player's Strudel part. Phone socket
+    `maxPayload` 1024 -> 4096 (a 4-bar riff is up to ~2 KB).
+  - **Live / show aware**: the server adds `lv` (TSWebsocketServer's Link clock has a peer) and `sh` (Cinder's transport
+    within 8 s, `tabFollow.cinderAlive`) to the jam state, sent again when they change. No Live (and the jam not
+    opened by the organiser): no instruments, a line says why; no show: no animation/avatar roles, no avatar strip.
+  - **My animation, no vote**: `{t:"ja",k}` (0 none, 1 eye, 2 dot, 3 kaleidoscope; `ANIMS`) -> `room.setAnim`; packed
+    into the phone's look x (`lookValue` = (anim + 0.001 + x * 0.998) / 4, safe at the 4 decimals sent to Cinder);
+    `audience-scenes.glsl` decodes it (`lookX`, `animOf`) and its new **scene 8 "Chacun"** draws each of the first 8
+    phones' own animation at its point; `audience_eyes.glsl` decodes too. jam.json scene `{"name":"Chacun","weight":5,
+    "scene":8,"own":true}`: a phone picking an animation counts for that scene (the vote mechanism, unseen), so the
+    projector switches to it while Cinder plays `ableton`. Both shaders compile in WebGL2 (`pnpm glsl-check`), not
+    seen in Cinder. Per-person Hydra on the projector isn't possible on site (Hydra runs in the phone); online, Hydra
+    stays the Visuals role.
+  - `vite.config.ts`: `AUDIENCE_PORT` points the dev proxy at another audience server (a test instance next to the
+    show). Checked: headless Edge at 390 px against a test server (port 5297, no cloud) and a stand-in
+    TSWebsocketServer (Live clock + Cinder transport): start screen, room list, Basse -> Riff -> loop sent and the
+    MIDI received, My animation -> Eye; with Live and Cinder gone: the two "not running" lines. Tests 125/125.

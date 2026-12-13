@@ -1,4 +1,5 @@
-// The online Jam's screen (2026-11-26): pick or create a room, then play in one of three roles:
+// The online Jam's screen (2026-11-26): pick or create a room, then play in one of three roles (since 2026-12-13 in one
+// list, like the show's room: the instruments, each with Play and Riff tabs, then Visuals and Code):
 // - Music: the show's JamView (pads, knobs), played by this page's synth with everyone in the room;
 // - Visuals: Hydra code for the room's visuals, shown behind everyone's screen and driven by the room's notes;
 // - Strudel: a Strudel part (typed; strudel-flow is in the Workshop's Grooves menu only since 2026-12-08), played by
@@ -19,13 +20,15 @@ import {
 import { hydraStarter, strudelStarter } from './starters';
 import { JamSynth } from './synth';
 import type { JamBeatMsg, JamStateMsg } from '../../../../src/room/protocol';
+import type { JamRole, JamTab, JamTrack } from '../JamView';
+import { riffPart, type Riff } from '../../workshop/riff';
 import './online.css';
 
 const JamView = lazy(() => import('../JamView'));
+// an instrument's Riff tab (2026-12-13): the Workshop's riff editor, sent as the player's Strudel part
+const RoomRiff = lazy(() => import('../RoomRiff'));
 // the room's track: every part's tab and a synced ▶ (2026-12-06)
 const RoomSong = lazy(() => import('./RoomSong'));
-// the drum tab under the drum pads (replaced strudel-flow there, 2026-12-08)
-const DrumGrid = lazy(() => import('./DrumGrid'));
 
 const BASE = isNativeApp ? 'https://live.brucelane.fr' : '';
 const API = `${BASE}/api/jamjoin`;
@@ -46,6 +49,8 @@ const TEXTS = {
     inBrowser: 'Depuis l’application, la salle s’ouvre dans votre navigateur.',
     home: 'Accueil', minutes: (m: number) => `encore ${m} min`,
     roles: { music: '🎹 Musique', visuals: '🌀 Visuels', strudel: '⌨ Strudel' } as Record<Role, string>,
+    visualsSub: 'du code Hydra pour les visuels de toute la salle', strudelSub: 'une partie en code Strudel, jouée chez tout le monde',
+    change: 'Changer', riff: 'Riff', goSite: 'Rejoindre la salle',
     send: 'Envoyer à la salle', sent: 'Envoyé', wait: 'Attendez deux secondes', long: `Trop long (${MAX_CODE} caractères au plus)`,
     removePart: 'Retirer ma partie',
     yourCode: 'Votre partie (le code envoyé à la salle) :',
@@ -68,6 +73,8 @@ const TEXTS = {
     inBrowser: 'From the app, the room opens in your browser.',
     home: 'Home', minutes: (m: number) => `${m} min left`,
     roles: { music: '🎹 Music', visuals: '🌀 Visuals', strudel: '⌨ Strudel' } as Record<Role, string>,
+    visualsSub: "Hydra code for the whole room's visuals", strudelSub: 'a part in Strudel code, played for everyone',
+    change: 'Change', riff: 'Riff', goSite: 'Join the room',
     send: 'Send to the room', sent: 'Sent', wait: 'Wait two seconds', long: `Too long (${MAX_CODE} characters at most)`,
     removePart: 'Remove my part',
     yourCode: 'Your part (the code sent to the room):',
@@ -91,7 +98,11 @@ function initialRoom(): string {
 
 interface Session { room: OnlineRoom; ws: WebSocket; synth: JamSynth; timers: number[]; now: () => number }
 
-export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; langSwitch: React.ReactNode; onHome: () => void }) {
+export default function OnlineJam({ lang, langSwitch, onHome, onSite }: {
+  lang: Lang; langSwitch: React.ReactNode; onHome: () => void;
+  /** the jam is closed during the show: Join opens the show's room instead */
+  onSite?: () => void;
+}) {
   const t = TEXTS[lang];
   const [room, setRoom] = useState(initialRoom);
   const [phase, setPhase] = useState<Phase>('lobby');
@@ -293,6 +304,25 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
   };
 
   const s = session.current;
+  const roles: JamRole[] = [
+    { id: 'visuals', icon: '🌀', name: t.roles.visuals.slice(2).trim(), sub: t.visualsSub },
+    { id: 'strudel', icon: '⌨', name: t.roles.strudel.slice(2).trim(), sub: t.strudelSub },
+  ];
+  // an instrument's Riff tab: the loop goes out as my Strudel part (one part per player: a riff replaces typed code)
+  const instrumentTabs = (track: JamTrack): JamTab[] => {
+    if (!s || (track.k !== 'notes' && track.k !== 'drums')) return [];
+    const parts = track.k === 'drums' ? (['drums'] as const) : track.base < 48 ? (['bass', 'keys'] as const) : (['keys', 'bass'] as const);
+    const bpm = s.room.cfg.bpm;
+    return [{
+      id: 'riff', label: t.riff,
+      node: <Suspense fallback={<p className="small">…</p>}>
+        <RoomRiff lang={lang} kind={`online-${track.k === 'drums' ? 'drums' : parts[0]}`} parts={[...parts]} keysSound kit
+          beatAt={() => (s.now() / 60000) * bpm} looping={s.room.strudel.has(s.room.me.id)}
+          onSend={(r: Riff) => share('s', riffPart(r))} onStop={() => share('s', '')} />
+        {strudelErr && <p className="warn">{t.errorIn} {strudelErr}</p>}
+      </Suspense>,
+    }];
+  };
   if (phase === 'playing' && s && state) {
     const others = s.room.others();
     const left = Math.max(0, Math.ceil((until - Date.now()) / 60000));
@@ -333,16 +363,17 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
           <RoomSong lang={lang} room={s.room} now={s.now} onRoomChange={() => { setState(s.room.state()); syncFrames('s'); }} />
         </Suspense>
 
-        <nav className="oj-roles" role="tablist">
-          {(['music', 'visuals', 'strudel'] as Role[]).map((r) => (
-            <button key={r} role="tab" aria-selected={role === r} className={`tab-toggle${role === r ? ' on' : ''}`} onClick={() => pickRole(r)}>{t.roles[r]}</button>
-          ))}
-        </nav>
-
         {role === 'music' && (
           <Suspense fallback={<p className="small">…</p>}>
-            <JamView lang={lang} state={state} beat={beat} send={input} onLeave={() => end('lobby')} />
+            <JamView lang={lang} state={state} beat={beat} send={input} roles={roles} tabs={instrumentTabs}
+              onRole={(id) => { if (state.mine >= 0) input({ t: 'jt', k: -1 }); pickRole(id as Role); }} />
           </Suspense>
+        )}
+        {role !== 'music' && (
+          <div className="jam-visual-bar">
+            <b>{t.roles[role]}</b>
+            <button onClick={() => pickRole('music')}>{t.change}</button>
+          </div>
         )}
         {role === 'visuals' && (
           <section className="oj-code">
@@ -354,12 +385,6 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
             </div>
             {hydraErr && <p className="warn">{t.errorIn} {hydraErr}</p>}
           </section>
-        )}
-        {role === 'music' && state.mine >= 0 && state.tracks[state.mine]?.k === 'drums' && (
-          <Suspense fallback={<p className="small">…</p>}>
-            <DrumGrid lang={lang} bpm={s.room.cfg.bpm} now={s.now} hasPart={s.room.strudel.has(s.room.me.id)}
-              err={strudelErr ? `${t.errorIn} ${strudelErr}` : ''} onSend={(c) => share('s', c)} onRemove={() => share('s', '')} />
-          </Suspense>
         )}
         {role === 'strudel' && (
           <section className="oj-code">
@@ -386,6 +411,7 @@ export default function OnlineJam({ lang, langSwitch, onHome }: { lang: Lang; la
       <h1 className="oj-title">{t.title}</h1>
       <p className="tagline oj-intro">{t.intro}</p>
       {msg && <p className="warn">{msg}</p>}
+      {phase === 'closed' && onSite && <button className="big" onClick={onSite}>{t.goSite}</button>}
       <label className="server">
         {t.room}
         <input value={room} maxLength={12} autoCapitalize="none" autoCorrect="off" spellCheck={false}

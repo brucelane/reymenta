@@ -111,6 +111,8 @@ export class TabFollow {
   }
 
   get playing(): boolean { return this.current()?.playing ?? false; }
+  /** Cinder runs: its transport state came within 8 s (it sends every 3 s, playing or not) */
+  get cinderAlive(): boolean { return !!this.cinder && this.now() - this.cinder.at < 8000; }
   get folder(): string | undefined { return this.current()?.folder; }
   get source(): Clock['source'] | undefined { return this.current()?.source; }
 

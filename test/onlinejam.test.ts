@@ -283,11 +283,11 @@ test('api/jamjoin ping: the server time, no token', async () => {
   assert.ok((ctx.res?.body.now ?? 0) >= t0);
 });
 
-test('the drum tab under the drum pads: a Strudel part that plays its grid (2026-12-08)', async () => {
-  const { drumPart } = await import('../web/src/jam/online/DrumGrid');
+test('an instrument\'s Riff tab: drums as a Strudel part that plays its grid (2026-12-13, was DrumGrid)', async () => {
+  const { riffPart, newRiff } = await import('../web/src/workshop/riff');
   const { newDrumTab } = await import('../web/src/workshop/drums');
-  assert.equal(drumPart(newDrumTab()), '');
-  const code = drumPart(newDrumTab({ basic: true, kit: 'RolandTR808' }));
-  assert.match(code, /^\/\/ drum tab\n\$: stack\(/);
-  assert.match(code, /\.bank\("RolandTR808"\)$/);
+  assert.equal(riffPart(newRiff()), '');
+  const code = riffPart({ ...newRiff(), drums: newDrumTab({ basic: true, kit: 'RolandTR808' }) });
+  assert.match(code, /^\/\/ riff\n\$: stack\(/);
+  assert.match(code, /\.bank\("RolandTR808"\)/);
 });

@@ -150,3 +150,52 @@ test('phone messages: jam, track, pad, knob, clip validated', () => {
     assert.equal(parsePhoneMessage(bad), undefined, bad);
   }
 });
+
+test('riffs (2026-12-13): loop on the phone\'s track on the beat\'s bar lines, scheduled ahead, stopped with no notes', () => {
+  const link = { beat: 3.9, bpm: 120 };
+  let now = 1000;
+  const sent: Array<{ msgs: MidiMsg[]; delay: number }> = [];
+  const jam = new Jam(cfg(), (msgs, delay) => sent.push({ msgs, delay }), () => ({ ...link, playing: true }), () => now, true);
+  jam.join('a'); jam.pick('a', 1);
+  // one bar (16 steps): E1 on step 0 for a quarter (4 steps), G1 on step 8
+  assert.equal(jam.riff('a', [[0, 4, 28, 100], [8, 2, 31, 90]], 16), true);
+  assert.equal(jam.state('a').mr, 1);
+  assert.equal(jam.state('a').tracks[1].r, 1);
+  jam.tick(); // beat 3.9 -> 4.5 (300 ms ahead at 120 bpm): the bar line at beat 4
+  const ons = sent.filter((s) => s.msgs[0].type === 'noteon');
+  assert.deepEqual(ons.map((s) => s.msgs[0]), [{ type: 'noteon', channel: 1, note: 28, velocity: 100 }]);
+  assert.ok(Math.abs(ons[0].delay - 50) < 1e-6, String(ons[0].delay)); // 0.1 beat = 50 ms
+  const off = sent.find((s) => s.msgs[0].type === 'noteoff')!;
+  assert.ok(Math.abs(off.delay - (50 + 500 - 15)) < 1e-6, String(off.delay)); // a quarter = 500 ms
+  // the next tick goes on from there: no note twice; G1 at beat 6
+  sent.length = 0;
+  link.beat = 4.4; jam.tick(); // to 5.0
+  assert.equal(sent.length, 0);
+  link.beat = 5.8; jam.tick(); // to 6.4
+  assert.deepEqual(sent.filter((s) => s.msgs[0].type === 'noteon').map((s) => s.msgs[0].note), [31]);
+  // a drums track takes GM keys; an fx track refuses
+  jam.join('b'); jam.pick('b', 3);
+  assert.equal(jam.riff('b', [[0, 1, 36, 110]], 16), false);
+  // a visual role (no track): the loop goes on; another instrument or no notes: it stops
+  jam.pick('a', -1);
+  sent.length = 0; link.beat = 9.8; jam.tick(); // to 10.4: G1 at beat 10
+  assert.deepEqual(sent.filter((s) => s.msgs[0].type === 'noteon').map((s) => s.msgs[0].note), [31]);
+  jam.pick('a', 2);
+  assert.equal(jam.state('a').mr, undefined);
+  jam.pick('a', 1);
+  assert.equal(jam.riff('a', [[0, 4, 28, 100]], 16), true);
+  assert.equal(jam.riff('a', [], 16), true);
+  assert.equal(jam.state('a').mr, undefined);
+  sent.length = 0; link.beat = 11.9; jam.tick();
+  assert.equal(sent.length, 0);
+  now += 1;
+});
+
+test('phone messages: a riff (jr) validated', () => {
+  assert.deepEqual(parsePhoneMessage('{"t":"jr","n":[[0,4,28,100]],"s":16}'), { t: 'jr', n: [[0, 4, 28, 100]], s: 16 });
+  assert.deepEqual(parsePhoneMessage('{"t":"jr","n":[],"s":32}'), { t: 'jr', n: [], s: 32 });
+  for (const bad of ['{"t":"jr","n":[[16,1,28,100]],"s":16}', '{"t":"jr","n":[[0,1,128,100]],"s":16}', '{"t":"jr","n":[],"s":20}',
+    '{"t":"jr","n":[],"s":128}', '{"t":"jr","n":[[0,1,28]],"s":16}', '{"t":"jr","n":[[0,1.5,28,100]],"s":16}']) {
+    assert.equal(parsePhoneMessage(bad), undefined, bad);
+  }
+});

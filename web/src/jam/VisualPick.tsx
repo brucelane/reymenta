@@ -9,6 +9,29 @@ const TEXTS = {
   en: { vote: 'Vote for the projected scene', onScreen: 'on screen', votes: (n: number) => `${n} vote${n > 1 ? 's' : ''}` },
 };
 
+/** The own animations (protocol ANIMS, 2026-12-13): each person picks theirs, drawn at their point on the projector
+ *  (audience-scenes.glsl scene 8 "Chacun"). 0 = none. */
+export const ANIM_NAMES = {
+  fr: ['Aucune', '👁 Œil', '⚪ Point', '✳ Kaléido'],
+  en: ['None', '👁 Eye', '⚪ Dot', '✳ Kaleido'],
+};
+/** the preview drawn on the phone for an own animation (ScenePreview's names) */
+export const ANIM_PREVIEW = ['', 'Yeux', 'Point', 'Kaleidoscope'];
+
+export function AnimPick({ lang, mine, onPick }: { lang: Lang; mine: number; onPick: (k: number) => void }) {
+  const names = ANIM_NAMES[lang];
+  return (
+    <div className="vis-pick">
+      <span className="jam-dim">{lang === 'fr' ? 'Votre animation sur l’écran (chacun la sienne)' : 'Your animation on the screen (each their own)'}</span>
+      <div className="vis-scenes">
+        {names.map((name, k) => (
+          <button key={k} className={k === mine ? 'vis-mine' : ''} onClick={() => onPick(k)}><b>{name}</b></button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function VisualPick({ lang, vis, mine, onPick }: { lang: Lang; vis?: JamVisualsMsg; mine: number; onPick: (s: number) => void }) {
   if (!vis || !vis.scenes.length) return null;
   const t = TEXTS[lang];
