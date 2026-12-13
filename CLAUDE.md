@@ -664,3 +664,7 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
     ▶ in the top bar plays (the playing section lit), tempo +, ■; saved into a new setlist, opened in Setlists with
     "Edit the song"; Hydra and More; the settings sheet; Room: join, local instruments; no page errors. Main bundle
     78.3 KB gzip (75.0 before). Not tried on a phone.
+- 2026-12-13 (6.12.13.5): `android.ps1` with no phone given installed nowhere on a phone adb lists only by its mDNS name
+  (`adb-<serial>-..._adb-tls-connect._tcp`: the second Galaxy A10 over wireless adb); it now keeps one entry per
+  hardware serial (`ro.serialno`), IP:port or USB first. Debug APK 6.12.13.4 installed on both phones (A22 R9WT10B7WAM
+  over USB, A10 R58MB3RP0KR over Wi-Fi).

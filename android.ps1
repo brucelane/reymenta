@@ -70,8 +70,16 @@ if ($Release) {
 if (-not (Test-Path $apk)) { Write-Host "No APK at $apk : build it first (.\android.ps1 -Build)"; exit 1 }
 if ($Pair -and $Code) { & $adb pair $Pair $Code }
 if (-not $Devices -or $Devices.Count -eq 0) {
-  # every phone listed: by IP:port or USB serial (the mDNS names "adb-...._adb-tls-connect" are the same phones again)
-  $Devices = & $adb devices | Select-String '^(\S+)\s+device\b' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Where-Object { $_ -notmatch '_adb-tls-connect' }
+  # every phone listed, each once: a phone can be listed twice (IP:port and its mDNS name "adb-<serial>-..._adb-tls-connect"),
+  # or only by its mDNS name (2026-12-13: then it was skipped); one entry per hardware serial, IP:port or USB first
+  $listed = & $adb devices | Select-String '^(\S+)\s+device\b' | ForEach-Object { $_.Matches[0].Groups[1].Value } |
+    Sort-Object { if ($_ -match '_adb-tls-connect') { 1 } else { 0 } }
+  $seen = @{}
+  $Devices = foreach ($d in $listed) {
+    $sn = (& $adb -s $d shell getprop ro.serialno 2>$null | Out-String).Trim()
+    if (-not $sn) { $sn = $d }
+    if (-not $seen.ContainsKey($sn)) { $seen[$sn] = $true; $d }
+  }
 }
 if (-not $Devices) { Write-Host "No phone in 'adb devices'. The APK is ready: $apk"; exit 0 }
 $failed = 0
