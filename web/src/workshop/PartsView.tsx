@@ -14,11 +14,11 @@ import type { TabClockMsg } from '../../../src/room/protocol';
 import type { WTab } from './tabEdit';
 import type { Lang } from '../i18n';
 
-type Part = 'bass' | 'drums' | 'gtr1' | 'gtr2' | 'keys1' | 'keys2';
+export type Part = 'bass' | 'drums' | 'gtr1' | 'gtr2' | 'keys1' | 'keys2';
 const TRACK: Record<Exclude<Part, 'bass' | 'drums'>, string> = { gtr1: 'tabgtr', gtr2: 'tabgtr2', keys1: 'tabsynth', keys2: 'taborgan' };
 const LABEL: Record<Lang, Record<Part, string>> = {
-  fr: { bass: 'Basse', drums: 'Batterie', gtr1: 'Guitare 1', gtr2: 'Guitare 2', keys1: 'Claviers 1', keys2: 'Claviers 2' },
-  en: { bass: 'Bass', drums: 'Drums', gtr1: 'Guitar 1', gtr2: 'Guitar 2', keys1: 'Keys 1', keys2: 'Keys 2' },
+  fr: { bass: 'Basse', drums: 'Batterie', gtr1: 'Guitare 1', gtr2: 'Guitare 2', keys1: 'Synthé 1', keys2: 'Synthé 2' },
+  en: { bass: 'Bass', drums: 'Drums', gtr1: 'Guitar 1', gtr2: 'Guitar 2', keys1: 'Synth 1', keys2: 'Synth 2' },
 };
 const TXT = {
   fr: {
@@ -65,10 +65,14 @@ function useRemoteClock(folder: string, sources: string[], local: boolean): Cloc
   return clock;
 }
 
-export function PartsView({ lang, folder, tab, clock, sources, code }: {
+export function PartsView({ lang, folder, tab, clock, sources, code, only, roll = false }: {
   lang: Lang; folder: string; tab: WTab; clock?: ClockAt; sources: string[];
   /** the track's Strudel patch: a tap on a bar plays it from there, a section can loop (2026-12-05) */
   code?: string;
+  /** only these parts (the track screen's role tabs, 2026-12-13): several = buttons instead of the list */
+  only?: Part[];
+  /** a pitched part drawn as a piano roll (the bass player's "Piano roll" tab) */
+  roll?: boolean;
 }) {
   const L = LABEL[lang], T = TXT[lang];
   const song = tab.song;
@@ -78,8 +82,8 @@ export function PartsView({ lang, folder, tab, clock, sources, code }: {
     if (song.tracks.tabbass?.length) out.push('bass');
     if (hits.length) out.push('drums');
     for (const p of ['gtr1', 'gtr2', 'keys1', 'keys2'] as const) if (song.tracks[TRACK[p]]?.length) out.push(p);
-    return out;
-  }, [song, hits]);
+    return only ? out.filter((p) => only.includes(p)) : out;
+  }, [song, hits, only?.join()]); // eslint-disable-line react-hooks/exhaustive-deps
   const key = `ws:part:${folder}`;
   const [chosen, setChosen] = useState<Part>(() => { try { return (localStorage.getItem(key) as Part) || 'bass'; } catch { return 'bass'; } });
   const part: Part = parts.includes(chosen) ? chosen : parts[0] ?? 'bass';
@@ -170,8 +174,8 @@ export function PartsView({ lang, folder, tab, clock, sources, code }: {
         foldNotes: f, gap: 13,
       };
     }
-    if (part === 'keys1' || part === 'keys2') {
-      const notes = song.tracks[TRACK[part]] ?? [];
+    if (part === 'keys1' || part === 'keys2' || roll) {
+      const notes = (part === 'bass' ? song.tracks.tabbass : song.tracks[TRACK[part as 'keys1']]) ?? [];
       if (!notes.length) return null;
       const hi = Math.max(...notes.map((n) => n.key)), lo = Math.min(...notes.map((n) => n.key));
       const lanes: Lane[] = Array.from({ length: hi - lo + 1 }, (_, i) => ({ label: (hi - i) % 12 === 0 || hi - lo < 14 ? noteName(hi - i) : '', strong: (hi - i) % 12 === 0 }));
@@ -189,7 +193,7 @@ export function PartsView({ lang, folder, tab, clock, sources, code }: {
       items: f.map((n) => ({ beat: n.beat, dur: n.dur, lane: 3 - n.string, text: String(n.fret), color: FINGER_COLORS[n.finger] })),
       foldNotes: f, gap: 15,
     };
-  }, [part, hits, song, gTuning, tab]);
+  }, [part, hits, song, gTuning, tab, roll]);
 
   const groups = useMemo<FoldGroup[]>(() => (!view ? [] : fold ? foldBars(bars, view.foldNotes) : bars.map((b) => ({ first: b.index, bars: 1, reps: 1, beats: b.beats }))), [fold, bars, view]);
   const outers = useMemo<OuterFold[]>(() => (!view ? [] : fold ? foldGroups(groups, bars, view.foldNotes) : groups.map((g, i) => ({ firstGroup: i, groups: 1, reps: 1, passBars: g.bars * g.reps }))), [fold, groups, bars, view]);
@@ -253,9 +257,15 @@ export function PartsView({ lang, folder, tab, clock, sources, code }: {
   return (
     <div className="pv">
       <div className="pv-bar">
-        <select value={part} onChange={(e) => choose(e.target.value as Part)} aria-label={T.part}>
-          {parts.map((p) => <option key={p} value={p}>{L[p]}</option>)}
-        </select>
+        {only ? (parts.length > 1 && (
+          <span className="ws-seg">
+            {parts.map((p) => <button key={p} className={p === part ? 'on' : ''} onClick={() => choose(p)}>{L[p]}</button>)}
+          </span>
+        )) : (
+          <select value={part} onChange={(e) => choose(e.target.value as Part)} aria-label={T.part}>
+            {parts.map((p) => <option key={p} value={p}>{L[p]}</option>)}
+          </select>
+        )}
         {(part === 'gtr1' || part === 'gtr2') && (
           <select value={gTuning} onChange={(e) => setGTuning(e.target.value as GuitarTuning)} aria-label={T.tuning}>
             <option value="EADGBE">E A D G B E</option>

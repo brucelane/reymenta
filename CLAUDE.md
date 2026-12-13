@@ -698,3 +698,15 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   (`role-test.cjs` in the session scratchpad): 4 tabs, the bass then drums grid alone, Setlists -> BA live in Rome ->
   namaste named in the top bar, the room with Batterie + Tabla for a drummer, Basse alone for a bassist, all 9 behind
   the button; no page errors. Tests 131/131. Not tried on a phone.
+- 2026-12-13 (6.12.13.10): **a track seen from my instrument** (the user, on the phone: "Song still shows every instrument
+  vertically; the top bar's instrument changes nothing; as a bass player I want a bassist's view of the track, its
+  sections in tabs: the tab or the piano roll or the fretboard or the tuning or the tuner"). `TrackScreen.tsx`: a row of
+  tabs by role (kept per role, `ws:trackTab:<role>`): **bass** Tab (view = the whole bass part folded, following the
+  song; edit = TabEditor) | Piano roll (the bass line as a roll: PartsView `roll`) | Fretboard | Tuning (tuning, key,
+  mode, beats per bar) | Tuner | Practice; **drums** Drum tab | Grid (DrumSection) | nanoPAD; **synth** Synths (Synth 1
+  / Synth 2 as buttons: PartsView `only`) | Code (Strudel); then for everyone **Mix** (▶ + Mute / Solo, `SongBar
+  showMix`) and **Track** (title, artist, bpm, every musician's parts, Strudel, Hydra, exports, downloads, delete,
+  folded as before). The top bar's role switches the tabs at once; its ▶ plays the patch (SongBar keeps the clock and
+  shows the bar while it plays, nothing otherwise). PartsView's keys parts are named Synth 1 / 2. Headless Edge at
+  360 px (the A10's width): every top-bar button fits, namaste's tabs for each role, ▶ from the top bar (bar 3), no
+  page errors.

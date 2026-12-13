@@ -14,7 +14,12 @@ const TXT = {
   en: { play: '▶ Play the song', stop: '■ Stop', loading: 'Loading…', bar: 'bar', mute: 'Mute', solo: 'Solo' },
 };
 
-export function SongBar({ lang, folder, code, onClock }: { lang: Lang; folder: string; code?: string; onClock: (c: ClockAt | undefined) => void }) {
+export function SongBar({ lang, folder, code, onClock, showMix = true }: {
+  lang: Lang; folder: string; code?: string; onClock: (c: ClockAt | undefined) => void;
+  /** the Mute / Solo row and the ▶ button (2026-12-13: the track screen shows them in its Mix tab only, ▶ is the top
+   *  bar's); without: the bar while it plays, and the clock */
+  showMix?: boolean;
+}) {
   const T = TXT[lang === 'fr' ? 'fr' : 'en'];
   const engRef = useRef<Engine | null>(null);
   const [ready, setReady] = useState(false);
@@ -76,12 +81,12 @@ export function SongBar({ lang, folder, code, onClock }: { lang: Lang; folder: s
   const anySolo = parts.some((n) => mix.solo[n]);
   return (
     <div className="ws-songbar">
-      <div className="ws-songbar-row">
-        <button className="ws-songbar-play" onClick={toggle} disabled={!ready}>{!ready ? T.loading : playing ? T.stop : T.play}</button>
+      {(showMix || playing || err) && <div className="ws-songbar-row">
+        {showMix && <button className="ws-songbar-play" onClick={toggle} disabled={!ready}>{!ready ? T.loading : playing ? T.stop : T.play}</button>}
         {playing && <span className="ws-dim">{T.bar} {Math.floor(bar) + 1}</span>}
         {err && <span className="pv-err">{err}</span>}
-      </div>
-      {parts.length > 1 && (
+      </div>}
+      {showMix && parts.length > 1 && (
         <div className="ws-songbar-parts">
           {parts.map((n) => (
             <span key={n} className={`ws-part${mix.muted[n] || (anySolo && !mix.solo[n]) ? ' silent' : ''}`}>
