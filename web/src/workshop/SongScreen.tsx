@@ -12,10 +12,12 @@ import {
 } from './song';
 import { setSongDraft, songDraft, subscribeSong, updateSong, type SongDraft } from '../shell/songStore';
 import { engineReady, playSong, stopAll } from '../shell/transport';
+import { currentRole, setRole, subscribeRole } from '../shell/role';
 
 const T = {
   fr: {
-    intro: 'Construisez un morceau par sections : chaque section est un riff de 1 à 4 mesures (basse, clavier, batterie), joué ×N. ▶ en haut le joue.',
+    intro: 'Construisez un morceau par sections : chaque section est un riff de 1 à 4 mesures, joué ×N. Vous éditez la partie de votre instrument (choisi en haut : basse, batterie, synthé) ; ▶ en haut joue tout.',
+    setlists: 'Setlists', parts: { bass: 'Basse', drums: 'Batterie', keys: 'Synthé' } as Record<RiffPartName, string>,
     titlePh: 'Titre du morceau', mine: 'Mes morceaux…', newSong: 'Nouveau', confirmNew: 'Commencer un nouveau morceau ? (le brouillon actuel est remplacé)',
     addSection: '+ Section', times: 'fois', bars: (n: number) => `${n} mes.`, total: (n: number) => `${n} mesures en tout`,
     up: 'Monter', down: 'Descendre', dup: 'Dupliquer', del: 'Supprimer', confirmDel: (n: string) => `Supprimer « ${n} » ?`, name: 'Nom',
@@ -25,7 +27,8 @@ const T = {
     saved: (s: string) => `Enregistré dans « ${s} ».`, open: 'Ouvrir le morceau', empty: 'Le morceau est vide.',
   },
   en: {
-    intro: 'Build a song from sections: each one a riff of 1 to 4 bars (bass, keys, drums), played ×N. ▶ at the top plays it.',
+    intro: 'Build a song from sections: each one a riff of 1 to 4 bars, played ×N. You edit your instrument’s part (picked at the top: bass, drums, synth); ▶ at the top plays it all.',
+    setlists: 'Setlists', parts: { bass: 'Bass', drums: 'Drums', keys: 'Synth' } as Record<RiffPartName, string>,
     titlePh: 'Song title', mine: 'My songs…', newSong: 'New', confirmNew: 'Start a new song? (the current draft is replaced)',
     addSection: '+ Section', times: 'times', bars: (n: number) => `${n} bar${n > 1 ? 's' : ''}`, total: (n: number) => `${n} bars in all`,
     up: 'Up', down: 'Down', dup: 'Duplicate', del: 'Delete', confirmDel: (n: string) => `Delete “${n}”?`, name: 'Name',
@@ -43,8 +46,10 @@ function validDraft(d: SongDraft): Song | undefined {
   return typeof v === 'string' ? undefined : v;
 }
 
-export default function SongScreen({ lang, lib, setLib, openTrack }: {
+export default function SongScreen({ lang, lib, setLib, openTrack, openSetlists }: {
   lang: Lang; lib: Library; setLib: (l: Library) => void; openTrack: (folder: string) => void;
+  /** the setlists (and their tracks), opened from here since the Setlists tab went (2026-12-13) */
+  openSetlists?: () => void;
 }) {
   const t = T[lang];
   const [draft, setDraft] = useState<SongDraft>(() => songDraft());
@@ -56,7 +61,9 @@ export default function SongScreen({ lang, lib, setLib, openTrack }: {
   const song = validDraft(draft);
   const folder = draft.folder && lib.tracks.some((x) => x.folder === draft.folder) ? draft.folder : undefined;
   const [sel, setSel] = useState(0);
-  const [part, setPart] = useState<RiffPartName>('bass');
+  // the part edited = my role (top bar, shell/role.ts): one instrument shown, not all of them
+  const [part, setPartState] = useState<RiffPartName>(currentRole);
+  useEffect(() => subscribeRole(setPartState), []);
   const [bar, setBar] = useState(-1); // the song's bar playing, -1 stopped
   const [playing, setPlaying] = useState(false);
   const own = ownSetlists(lib);
@@ -109,6 +116,7 @@ export default function SongScreen({ lang, lib, setLib, openTrack }: {
   return (
     <div className="riff song">
       <p className="ws-dim ws-small">{t.intro}</p>
+      {openSetlists && <div className="riff-bar"><button onClick={openSetlists}>📋 {t.setlists}</button></div>}
       <div className="riff-bar">
         <input placeholder={t.titlePh} value={song.title} style={{ flex: 1 }} onChange={(e) => change((s) => ({ ...s, title: e.target.value.slice(0, 120) }))} />
         {songs.length > 0 && (
@@ -150,7 +158,8 @@ export default function SongScreen({ lang, lib, setLib, openTrack }: {
           <button title={t.del} aria-label={t.del} className="ws-danger" disabled={song.sections.length <= 1}
             onClick={() => { if (confirm(t.confirmDel(song.sections[i].name))) { change((s) => removeSection(s, i)); setSel(Math.max(0, i - 1)); } }}>✕</button>
         </div>
-        <RiffGrid lang={lang} riff={sectionView(song, i)} edit={edit} parts={['bass', 'keys', 'drums']} part={part} setPart={setPart}
+        <p className="ws-dim ws-small"><b>{t.parts[part]}</b></p>
+        <RiffGrid lang={lang} riff={sectionView(song, i)} edit={edit} parts={[part]} part={part} setPart={setRole}
           now={at && at.index === i ? Math.floor((((bar % 1) + at.bar) * STEPS)) : -1} maxBars={MAX_SECTION_BARS} />
       </section>
 

@@ -668,3 +668,33 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   (`adb-<serial>-..._adb-tls-connect._tcp`: the second Galaxy A10 over wireless adb); it now keeps one entry per
   hardware serial (`ro.serialno`), IP:port or USB first. Debug APK 6.12.13.4 installed on both phones (A22 R9WT10B7WAM
   over USB, A10 R58MB3RP0KR over Wi-Fi).
+- 2026-12-13 (6.12.13.6): **the Hydra tab was an empty list** on a new library (live.brucelane.fr). The first visit with no
+  sketch now writes a starter sketch ("Démarrage" / "Starter") and opens it **running** (`HydraSection` `autoRun`, only
+  for that sketch the app wrote itself: imported code still waits for Run). The starter (`hydra.ts starterSketch`) is
+  brighter (it was dark enough to vanish under the code: brightness -0.3 dropped, vivid violet, the circle 0.6).
+  Headless Edge: the tab opens on it, rendering. Tests 130/130.
+- 2026-12-13 (6.12.13.7): **the online jam has one room, "fraug"** until the show (the user: keep it open until Friday 18,
+  one room, Free plan). `api/jamjoin`: `JAM_ROOMS` (comma list, default `fraug`, `*` = any) refuses other rooms with
+  403 `{rooms}`; the lobby has no room field or "New room" (`ONE_ROOM` in `OnlineJam.tsx`) and goes to the room the
+  403 names. The jam already closes by itself from 00:00 UTC on the show day (`SHOW_OPEN_FROM`'s day). Usage is
+  watched on the monitor (connections and messages today). Tests in `onlinejam.test.ts` (15).
+- 2026-12-13 (6.12.13.8): **the show room without the 6-digit code** (the user: "users connect without the code, just
+  Cloudflare"). `api/join`: `SHOW_CODE=none` = no code asked, only the room, the window and Turnstile, which is then
+  required (no `TURNSTILE_SECRET` = 503: never wide open); an old QR's `?k=` is ignored. `pnpm show-qr none` = the QR of
+  the plain address, centred, no digits. `live/Show-Access.ps1 plan ... -NoCode` sets it; `live/Start-FRAUG.ps1` plans
+  that way by default (`-WithCode` for a code again; a rerun re-plans when the code mode differs). Test in
+  `join.test.ts` (131/131). Order: push first (the deployed `/api/join` must know "none"), then the plan.
+- 2026-12-13 (6.12.13.9): **roles in the top bar, no Setlists tab, the current track's name** (the user: "top bar buttons
+  like the WebApp; in Song the user chooses between bass player, drummer, synth player: a contextual display instead of
+  a long list of every instrument; Setlists not needed as a tab, use them in Song like the WebApp; the Song title
+  replaced with the current track's name"). Top bar: three icon buttons (bass / drums / synth, `shell/role.ts`, kept
+  in `reymenta:role`), ▶/■, the title, the tempo (a plain field under 480 px, the song draft's only), ⚙. Tabs: Room |
+  Song | Hydra | More (a saved `setlists` tab opens Song). **Song** edits only my role's part (no part switch); a
+  "📋 Setlists" button opens the setlists and tracks in the Song tab's own stack. **Room**: the instrument list shows my
+  role's tracks (`trackRole`: drums; notes under C3 = bass; other notes and the effects = synth), "All instruments
+  (N more)" shows the rest; a jam without my instrument lists them all with a line saying so. **Title**
+  (`shell/current.ts`): the track in front (its patch = what ▶ plays), the song draft's title on the Song screen (also
+  the screen's header, "Untitled song" while empty), the jam's title in the Room. Headless Edge at 390 px
+  (`role-test.cjs` in the session scratchpad): 4 tabs, the bass then drums grid alone, Setlists -> BA live in Rome ->
+  namaste named in the top bar, the room with Batterie + Tabla for a drummer, Basse alone for a bassist, all 9 behind
+  the button; no page errors. Tests 131/131. Not tried on a phone.

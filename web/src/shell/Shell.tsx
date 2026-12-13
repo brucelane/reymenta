@@ -2,39 +2,47 @@
 // bar (▶/■ the song being built or ■ whatever plays, its tempo, ⚙ settings) and a bottom tab bar like the WebApp's on
 // a phone: Room (the show's room or the online jam) | Song | Setlists | Hydra | More. Every tab stays mounted while
 // hidden (the room keeps its connection, the Workshop its screens).
+// Later the same day (the user): the role buttons in the top bar like the WebApp's pane buttons (bass player, drummer,
+// synth player: shell/role.ts), the title = the current track (shell/current.ts), no Setlists tab (in Song, as in
+// the WebApp).
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Ellipsis, ListMusic, Music, Settings, Sparkles, Users } from 'lucide-react';
+import { Drum, Ellipsis, Guitar, Music, Piano, Settings, Sparkles, Users } from 'lucide-react';
 import type { Lang } from '../i18n';
 import { songDraft, subscribeSong, updateSong } from './songStore';
 import { engineReady, playSong, stopAll } from './transport';
+import { ROLES, currentRole, setRole, subscribeRole, type Role } from './role';
+import { currentItem, subscribeCurrent } from './current';
 import './shell.css';
 
 const BassSoundRow = lazy(() => import('../workshop/BassSoundRow'));
 
-export type ShellTab = 'room' | 'song' | 'setlists' | 'hydra' | 'more';
-export const SHELL_TABS: ShellTab[] = ['room', 'song', 'setlists', 'hydra', 'more'];
+export type ShellTab = 'room' | 'song' | 'hydra' | 'more';
+export const SHELL_TABS: ShellTab[] = ['room', 'song', 'hydra', 'more'];
 const TAB_KEY = 'reymenta:tab';
 export function initialTab(fromShow: boolean): ShellTab {
   if (fromShow) return 'room';
-  try { const v = localStorage.getItem(TAB_KEY) as ShellTab; return SHELL_TABS.includes(v) ? v : 'room'; } catch { return 'room'; }
+  try { const v = localStorage.getItem(TAB_KEY); return v === 'setlists' ? 'song' : SHELL_TABS.includes(v as ShellTab) ? v as ShellTab : 'room'; } catch { return 'room'; }
 }
 export const saveTab = (t: ShellTab) => { try { localStorage.setItem(TAB_KEY, t); } catch { /* fine */ } };
 
 const T = {
   fr: {
-    tabs: { room: 'Salle', song: 'Morceau', setlists: 'Setlists', hydra: 'Hydra', more: 'Plus' } as Record<ShellTab, string>,
-    play: 'Jouer le morceau', stop: 'Tout arrêter', noSong: 'Aucun morceau : onglet Morceau', bpm: 'bpm', settings: 'Réglages',
+    tabs: { room: 'Salle', song: 'Morceau', hydra: 'Hydra', more: 'Plus' } as Record<ShellTab, string>,
+    roles: { bass: 'Je joue de la basse', drums: 'Je joue de la batterie', keys: 'Je joue du synthé' } as Record<Role, string>,
+    play: 'Jouer le morceau', stop: 'Tout arrêter', untitled: 'Morceau sans titre', noSong: 'Aucun morceau : onglet Morceau', bpm: 'bpm', settings: 'Réglages',
     lang: 'Langue', bass: 'Son de la basse (téléphone)', room: 'La salle', leave: 'Quitter la salle', close: 'Fermer', version: 'Version',
   },
   en: {
-    tabs: { room: 'Room', song: 'Song', setlists: 'Setlists', hydra: 'Hydra', more: 'More' } as Record<ShellTab, string>,
-    play: 'Play the song', stop: 'Stop everything', noSong: 'No song: Song tab', bpm: 'bpm', settings: 'Settings',
+    tabs: { room: 'Room', song: 'Song', hydra: 'Hydra', more: 'More' } as Record<ShellTab, string>,
+    roles: { bass: 'I play bass', drums: 'I play drums', keys: 'I play synth' } as Record<Role, string>,
+    play: 'Play the song', stop: 'Stop everything', untitled: 'Untitled song', noSong: 'No song: Song tab', bpm: 'bpm', settings: 'Settings',
     lang: 'Language', bass: 'Bass sound (phone)', room: 'The room', leave: 'Leave the room', close: 'Close', version: 'Version',
   },
 };
-const ICONS = { room: Users, song: Music, setlists: ListMusic, hydra: Sparkles, more: Ellipsis };
+const ICONS = { room: Users, song: Music, hydra: Sparkles, more: Ellipsis };
+const ROLE_ICONS = { bass: Guitar, drums: Drum, keys: Piano };
 
-export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room, roomInfo, onLeave, extra, children }: {
+export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room, roomInfo, roomTitle, onLeave, extra, children }: {
   lang: Lang; setLang: (l: Lang) => void; tab: ShellTab; setTab: (t: ShellTab) => void;
   /** something of the room plays (the loop on the phone's own synth): ■ shows */
   playing: boolean;
@@ -42,6 +50,8 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
   room: React.ReactNode;
   /** who I am in the room, for the settings sheet ("" not in a room) */
   roomInfo: string;
+  /** the room's track (the jam's title), shown while the Room tab is in front */
+  roomTitle?: string;
   onLeave?: () => void;
   /** more lines in the settings sheet (the Play Store test, privacy) */
   extra?: React.ReactNode;
@@ -58,27 +68,43 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
     return () => { off(); unsub(); };
   }, []);
   const [sheet, setSheet] = useState(false);
+  const [role, setRoleState] = useState(currentRole);
+  useEffect(() => subscribeRole(setRoleState), []);
+  const [cur, setCur] = useState(currentItem);
+  useEffect(() => subscribeCurrent(setCur), []);
   const song = draft.song;
   const playing = engine.playing || otherPlaying;
+  // the tempo is the song draft's: shown while it is what ▶ plays
+  const songCurrent = !cur?.play;
+  const title = tab === 'room' && roomTitle ? roomTitle
+    : engine.playing && cur?.owner && engine.owner !== cur.owner ? `♪ ${engine.owner}`
+    : cur?.title || (song ? song.title || t.untitled : t.noSong);
+  const canPlay = !!cur?.play || !!song;
   const bpm = song?.bpm ?? 100;
   const setBpm = (v: number) => updateSong((s) => ({ ...s, bpm: Math.min(240, Math.max(40, Math.round(v))) }));
 
   return (
     <div className="shell">
       <header className="shell-top">
-        <button className={`shell-play${playing ? ' on' : ''}`} disabled={!playing && !song} title={playing ? t.stop : song ? t.play : t.noSong}
-          aria-label={playing ? t.stop : t.play}
-          onClick={() => { if (playing) stopAll(); else void playSong(); }}>{playing ? '■' : '▶'}</button>
-        <span className="shell-what">
-          {engine.playing && engine.owner !== 'song' ? `♪ ${engine.owner}` : song ? (song.title || t.tabs.song) : t.noSong}
+        <span className="shell-roles" role="group">
+          {ROLES.map((r) => {
+            const Icon = ROLE_ICONS[r];
+            return (
+              <button key={r} className={role === r ? 'on' : ''} aria-pressed={role === r} title={t.roles[r]} aria-label={t.roles[r]}
+                onClick={() => setRole(r)}><Icon aria-hidden /></button>
+            );
+          })}
         </span>
-        {song && (
+        <button className={`shell-play${playing ? ' on' : ''}`} disabled={!playing && !canPlay} title={playing ? t.stop : canPlay ? t.play : t.noSong}
+          aria-label={playing ? t.stop : t.play}
+          onClick={() => { if (playing) stopAll(); else void (cur?.play ? cur.play() : playSong()).catch(() => undefined); }}>{playing ? '■' : '▶'}</button>
+        <span className="shell-what" title={title}>{title}</span>
+        {song && songCurrent && tab !== 'room' && (
           <span className="shell-bpm">
             <button aria-label="−" onClick={() => setBpm(bpm - 1)}>−</button>
             <input type="number" inputMode="numeric" min={40} max={240} value={bpm} aria-label={t.bpm}
               onChange={(e) => { const v = Number(e.target.value); if (v >= 40 && v <= 240) setBpm(v); }} />
             <button aria-label="+" onClick={() => setBpm(bpm + 1)}>+</button>
-            <small>{t.bpm}</small>
           </span>
         )}
         <button className="shell-gear" aria-label={t.settings} title={t.settings} onClick={() => setSheet(true)}><Settings aria-hidden /></button>

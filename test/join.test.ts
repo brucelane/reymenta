@@ -87,3 +87,21 @@ test('join: Turnstile checked when its secret is set (Cloudflare mocked)', async
     globalThis.fetch = realFetch;
   }
 });
+
+test('join: SHOW_CODE=none asks no code, but only with Turnstile (Cloudflare mocked)', async () => {
+  const open = { ...BASE, SHOW_FORCE: 'open', SHOW_CODE: 'none' };
+  // without Turnstile the gate would be wide open: not configured
+  assert.equal((await call(open, { id: 'phone-abc-123' })).status, 503);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({ success: true }), { status: 200 })) as typeof fetch;
+  try {
+    const withT = { ...open, TURNSTILE_SECRET: 'secret' };
+    assert.equal((await call(withT, { id: 'phone-abc-123' })).body.captcha, true);
+    assert.equal((await call(withT, { id: 'phone-abc-123', t: 'tok' })).status, 200);
+    assert.equal((await call(withT, { id: 'phone-abc-123', k: '123456', t: 'tok' })).status, 200); // an old QR's code is ignored
+    assert.equal((await call(withT, { id: 'phone-abc-123', t: 'tok', room: 'other' })).status, 403);
+    assert.equal((await call({ ...withT, SHOW_FORCE: '', SHOW_OPEN_FROM: iso(3600e3), SHOW_OPEN_UNTIL: iso(7200e3) }, { id: 'phone-abc-123', t: 'tok' })).body.closed, true);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

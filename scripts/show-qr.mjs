@@ -14,9 +14,11 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, '..', '..', 'assets', 'images', 'reymenta-qr-show.png');
-const code = (process.argv[2] ?? String(randomInt(0, 1e6)).padStart(6, '0')).trim();
-if (!/^[0-9]{4,12}$/.test(code)) { console.error('the code is 4 to 12 digits'); process.exit(1); }
-const url = `https://live.brucelane.fr/?k=${code}`;
+const arg = (process.argv[2] ?? String(randomInt(0, 1e6)).padStart(6, '0')).trim();
+// "none" (2026-12-13): the show asks no code (SHOW_CODE=none, Turnstile only): the plain address, nothing written
+const code = arg === 'none' ? '' : arg;
+if (code && !/^[0-9]{4,12}$/.test(code)) { console.error('the code is 4 to 12 digits, or none'); process.exit(1); }
+const url = code ? `https://live.brucelane.fr/?k=${code}` : 'https://live.brucelane.fr/';
 
 // 5x7 digits, one string per row, '#' = on
 const FONT = {
@@ -40,7 +42,7 @@ const W = 1920, H = 1080;
 const margin = 4; // quiet zone, in modules
 const cell = Math.floor((H * 0.8) / (n + 2 * margin));
 const qrPx = cell * (n + 2 * margin);
-const ox = Math.floor(W * 0.08);
+const ox = code ? Math.floor(W * 0.08) : Math.floor((W - qrPx) / 2);
 const oy = Math.floor((H - qrPx) / 2);
 
 const png = new PNG({ width: W, height: H });
@@ -67,5 +69,5 @@ for (const ch of code) {
   tx += 5 * dot + gap;
 }
 writeFileSync(out, PNG.sync.write(png));
-console.log(`code ${code}: QR written to ${out}`);
-console.log(`now set SHOW_CODE=${code} in the Static Web App (portal: Settings > Environment variables)`);
+console.log(`code ${code || 'none'}: QR written to ${out}`);
+console.log(`now set SHOW_CODE=${code || 'none'} in the Static Web App (portal: Settings > Environment variables)`);

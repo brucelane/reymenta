@@ -7,7 +7,8 @@
 // (portal: the SWA > Settings > Environment variables), never in the repo:
 //   PUBSUB_CONNECTION_STRING   the Web PubSub resource
 //   SHOW_CODE                  the code of this show (letters and digits; compared without case). Required: without
-//                              it nobody gets a token
+//                              it nobody gets a token. "none" (2026-12-13, the FRAUG evening): no code asked, the
+//                              window and Turnstile only; Turnstile is then required (no TURNSTILE_SECRET = 503)
 //   SHOW_ROOM                  the only room accepted (default "reymenta")
 //   SHOW_OPEN_FROM, SHOW_OPEN_UNTIL   the window, ISO dates with the offset ("2027-01-23T20:30:00+01:00");
 //                              tokens expire at SHOW_OPEN_UNTIL
@@ -94,12 +95,14 @@ module.exports = async function (context, req) {
   const cs = env.PUBSUB_CONNECTION_STRING || '';
   const endpoint = (/(?:^|;)\s*Endpoint=([^;]+)/i.exec(cs) || [])[1];
   const key = (/(?:^|;)\s*AccessKey=([^;]+)/i.exec(cs) || [])[1];
-  if (!endpoint || !key || !normCode(env.SHOW_CODE)) return reply(503, { error: 'not configured' });
+  const noCode = normCode(env.SHOW_CODE) === 'none';
+  if (!endpoint || !key || !normCode(env.SHOW_CODE) || (noCode && !env.TURNSTILE_SECRET)) return reply(503, { error: 'not configured' });
 
   const now = Date.now();
   const show = showState(env, now);
   if (!show.open) return reply(403, { closed: true, ...(show.opensAt ? { opensAt: show.opensAt } : {}) });
-  if (room !== showRoom || !codeOk(req.query.k, env.SHOW_CODE)) return reply(403, { code: true });
+  if (room !== showRoom) return reply(403, { code: true });
+  if (!noCode && !codeOk(req.query.k, env.SHOW_CODE)) return reply(403, { code: true });
   if (env.TURNSTILE_SECRET) {
     const fwd = String((req.headers && (req.headers['x-forwarded-for'] || req.headers['X-Forwarded-For'])) || '');
     const check = await turnstile(env.TURNSTILE_SECRET, String(req.query.t || ''), fwd.split(',')[0].trim().replace(/:\d+$/, ''));

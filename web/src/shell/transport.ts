@@ -40,6 +40,12 @@ export async function playSong(): Promise<void> {
   if (code) await e.playRaw(code, 'song');
 }
 
+/** ▶ for a track: its patch from the top (2026-12-13, the top bar plays the current track) */
+export async function playCode(code: string, owner: string): Promise<void> {
+  const e = await loadEngine();
+  await e.play(code, 0, owner);
+}
+
 /** ■: everything */
 export function stopAll(): void {
   engine?.stop();

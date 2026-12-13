@@ -47,8 +47,10 @@ const isTouch = () => typeof matchMedia === 'function' && matchMedia(TOUCH_QUERY
 
 const readOpacity = () => { try { const v = Number(localStorage.getItem(OPACITY_KEY)); return v >= 0 && v <= 1 && localStorage.getItem(OPACITY_KEY) !== null ? v : 0.45; } catch { return 0.45; } };
 
-export default function HydraSection({ t, name, title, bpm, code, save }: {
+export default function HydraSection({ t, name, title, bpm, code, save, autoRun = false }: {
   t: WTexts; name: string; title: string; bpm?: number; code: string | undefined; save: (code: string) => void;
+  /** run the code at once (2026-12-13: only the starter sketch the app wrote itself; anything else waits for Run) */
+  autoRun?: boolean;
 }) {
   const [text, setText] = useState(code ?? '');
   const [error, setError] = useState<{ msg: string; line?: number; kept?: boolean } | undefined>();
@@ -233,7 +235,9 @@ export default function HydraSection({ t, name, title, bpm, code, save }: {
     }
     flashLines(v, 1, v?.state.doc.lines ?? 1);
     void evaluate(all, 0, true);
-  };
+  };  // the app's own starter: running when the tab opens (WebGL needs no tap; the microphone still does)
+  useEffect(() => { if (autoRun) { const id = window.setTimeout(runAll, 300); return () => window.clearTimeout(id); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const runLine = (v: EditorView) => {
     const sel = v.state.selection.main;
     if (!sel.empty) {

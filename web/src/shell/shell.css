@@ -42,3 +42,12 @@
 .song-times button { width: 34px; padding: 0; }
 .song-times span { min-width: 2.2em; text-align: center; }
 .song-edit { border: 1px solid #2a2a33; border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+
+/* the role buttons (2026-12-13): like the WebApp's pane buttons, the chosen one lit */
+.shell-roles { display: flex; gap: 2px; flex: none; }
+.shell-roles button { width: 34px; height: 36px; padding: 0; display: grid; place-items: center; opacity: 0.55; }
+.shell-roles button.on { opacity: 1; border-color: var(--accent, #c678dd); color: var(--accent, #c678dd); }
+.shell-roles svg { width: 18px; height: 18px; }
+@media (max-width: 380px) { .shell-top { gap: 4px; padding-left: 6px; padding-right: 6px; } .shell-play { width: 38px; } }
+/* phones: the tempo as a plain field like the WebApp's, the title gets the room */
+@media (max-width: 480px) { .shell-bpm button { display: none; } .shell-bpm input { width: 3em; } }

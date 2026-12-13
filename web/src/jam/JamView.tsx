@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { JamBeatMsg, JamStateMsg } from '../../../src/room/protocol';
 import type { Lang } from '../i18n';
 import { drumPadFor, useNanoPad, useNanoLastNote, type NanoEvent } from '../nanopad';
+import { currentRole, subscribeRole, trackRole } from '../shell/role';
 import './jam.css';
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -29,6 +30,8 @@ const TEXTS = {
     hint: 'Les notes partent sur le temps : jouez, tout reste en place.', others: 'Image et code', loop: 'boucle',
     localNoLive: "🔊 Ableton Live n'est pas lancé : vos notes sonnent sur ce téléphone (montez le son).",
     localClosed: "🔊 Le jam n'est pas encore ouvert : vos notes sonnent sur ce téléphone en attendant.", writeSong: '🎼 Écrire un morceau',
+    all: (n: number) => `Tous les instruments (${n} de plus)`, fewer: 'Seulement mon instrument',
+    notMine: 'Pas de piste pour votre instrument (choisi en haut) dans ce jam : en voici d’autres.',
     nano: 'nanoPAD branché', nanoDrums: 'nanoPAD : choisissez une batterie pour jouer sur ses pads', nanoXY: 'pad X-Y = coupe-bas / coupe-haut',
   },
   en: {
@@ -39,11 +42,20 @@ const TEXTS = {
     hint: 'Notes land on the beat: play, everything stays in time.', others: 'Picture and code', loop: 'loop',
     localNoLive: "🔊 Ableton Live isn't running: your notes play on this phone (turn the sound up).",
     localClosed: "🔊 The jam isn't open yet: your notes play on this phone meanwhile.", writeSong: '🎼 Write a song',
+    all: (n: number) => `All instruments (${n} more)`, fewer: 'Only my instrument',
+    notMine: 'No track for your instrument (picked at the top) in this jam: here are the others.',
     nano: 'nanoPAD connected', nanoDrums: 'nanoPAD: pick a drums track to play on its pads', nanoXY: 'X-Y pad = low cut / high cut',
   },
 };
 
 type Send = (m: unknown) => void;
+
+/** The tracks to list: my role's, or every one (asked, or none of mine in this jam). */
+function listed<T extends { k: string; base?: number }>(tracks: T[], role: string, all: boolean): { tr: T; i: number }[] {
+  const every = tracks.map((tr, i) => ({ tr, i }));
+  if (all || !tracks.some((tr) => trackRole(tr) === role)) return every;
+  return every.filter(({ tr }) => trackRole(tr) === role);
+}
 export type JamTrack = JamStateMsg['tracks'][number];
 /** a role besides the instruments (the caller shows it): the picture, the avatar, Hydra, Strudel... */
 export interface JamRole { id: string; icon: string; name: string; sub: string }
@@ -75,6 +87,10 @@ export default function JamView({ lang, state, beat, send, roles = [], onRole, t
   const nano = useNanoJam(state, send);
   const nanoLast = useNanoLastNote();
   const [tabId, setTabId] = useState('play');
+  // my role (top bar): its tracks listed, the others behind "All" (2026-12-13, no long list of every instrument)
+  const [role, setRole] = useState(currentRole);
+  useEffect(() => subscribeRole(setRole), []);
+  const [showAll, setShowAll] = useState(false);
   const trackKey = state?.mine ?? -1;
   useEffect(() => setTabId('play'), [trackKey]);
   const roleList = roles.length > 0 ? (
@@ -114,13 +130,19 @@ export default function JamView({ lang, state, beat, send, roles = [], onRole, t
         <>
           <h2>{t.pick}</h2>
           <div className="jam-tracks">
-            {state.tracks.map((tr, i) => (
+            {listed(state.tracks, role, showAll).map(({ tr, i }) => (
               <button key={i} style={{ borderColor: tr.c }} onClick={() => send({ t: 'jt', k: i })}>
                 <b style={{ color: tr.c }}>{tr.n}</b>
                 <span className="jam-dim">{t.kinds[tr.k] ?? tr.k} · {t.players(tr.p)}{tr.r ? ` · ${tr.r} ${t.loop}` : ''}</span>
               </button>
             ))}
           </div>
+          {(() => {
+            const mine = state.tracks.filter((tr) => trackRole(tr) === role).length;
+            const more = state.tracks.length - listed(state.tracks, role, false).length;
+            if (!mine) return <p className="jam-dim">{t.notMine}</p>;
+            return more > 0 ? <button className="tab-toggle" onClick={() => setShowAll(!showAll)}>{showAll ? t.fewer : t.all(more)}</button> : null;
+          })()}
           {roleList}
         </>
       ) : (

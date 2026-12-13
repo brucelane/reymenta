@@ -106,9 +106,15 @@ test('api/jamjoin: closed in the show window, a token for one group', async () =
   const saved = { ...process.env };
   try {
     process.env.PUBSUB_CONNECTION_STRING = 'Endpoint=https://example.webpubsub.azure.com;AccessKey=c2VjcmV0;Version=1.0;';
-    delete process.env.SHOW_OPEN_FROM; delete process.env.SHOW_OPEN_UNTIL; delete process.env.JAM_ONLINE;
+    delete process.env.SHOW_OPEN_FROM; delete process.env.SHOW_OPEN_UNTIL; delete process.env.JAM_ONLINE; delete process.env.JAM_ROOMS;
     const call = async (query: Record<string, string>) => { const ctx: { res?: { status: number; body: Record<string, unknown> } } = {}; await jamjoin(ctx, { query, headers: {} }); return ctx.res!; };
     assert.equal((await call({ id: 'abcdefgh1', room: 'x' })).status, 400);
+    // one room until the meeting (2026-12-13): "fraug" only, unless JAM_ROOMS says otherwise
+    const other = await call({ id: 'abcdefgh1', room: 'abc12' });
+    assert.equal(other.status, 403);
+    assert.deepEqual(other.body.rooms, ['fraug']);
+    assert.equal((await call({ id: 'abcdefgh1', room: 'Fraug' })).body.group, 'jam-fraug');
+    process.env.JAM_ROOMS = 'fraug, abc12';
     const r = await call({ id: 'abcdefgh1', room: 'Abc12' });
     assert.equal(r.status, 200);
     assert.equal(r.body.group, 'jam-abc12');

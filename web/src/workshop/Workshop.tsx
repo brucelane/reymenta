@@ -16,6 +16,8 @@ import {
 } from './library';
 import { starterSketch, validateHydra } from './hydra';
 import { download, loadLibrary, loadText, saveLibrary, saveText } from './storage';
+import { setCurrent } from '../shell/current';
+import { playCode } from '../shell/transport';
 import { wtexts, type WTexts } from './texts';
 import { TrackScreen } from './TrackScreen';
 import type { AlsMidiTrack } from './alsTab';
@@ -47,8 +49,9 @@ type Screen =
   | { s: 'sketches' } | { s: 'sketch'; id: string } | { s: 'grooves' } | { s: 'tuner' } | { s: 'riff'; folder?: string } | { s: 'song' };
 
 /** the shell's tabs the Workshop fills (2026-12-13), each with its own stack of screens */
-export type WsTab = 'song' | 'setlists' | 'hydra' | 'more';
-const ROOTS: Record<WsTab, Screen> = { song: { s: 'song' }, setlists: { s: 'setlists' }, hydra: { s: 'sketches' }, more: { s: 'home' } };
+// no Setlists tab since 2026-12-13 (the user: "use them in Song like in the WebApp"): the Song tab opens them
+export type WsTab = 'song' | 'hydra' | 'more';
+const ROOTS: Record<WsTab, Screen> = { song: { s: 'song' }, hydra: { s: 'sketches' }, more: { s: 'home' } };
 
 const LAN_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 const bundled = validateArtists(artistsJson);
@@ -59,13 +62,22 @@ export default function Workshop({ lang, tab, goTab }: { lang: Lang; tab: WsTab;
   const [saveFailed, setSaveFailed] = useState(false);
   const [cat, setCat] = useState<Catalogue | undefined>();
   const [catDone, setCatDone] = useState(false);
-  const [stacks, setStacks] = useState<Record<WsTab, Screen[]>>(() => ({ song: [ROOTS.song], setlists: [ROOTS.setlists], hydra: [ROOTS.hydra], more: [ROOTS.more] }));
+  const [stacks, setStacks] = useState<Record<WsTab, Screen[]>>(() => ({ song: [ROOTS.song], hydra: [ROOTS.hydra], more: [ROOTS.more] }));
   const stack = stacks[tab];
   const setStack = (f: (st: Screen[]) => Screen[]) => setStacks((all) => ({ ...all, [tab]: f(all[tab]) }));
   const screen = stack[stack.length - 1];
   const top = useRef<HTMLElement>(null);
   const go = (s: Screen) => { setStack((st) => [...st, s]); top.current?.parentElement?.scrollTo(0, 0); };
   const back = () => setStack((st) => (st.length > 1 ? st.slice(0, -1) : st));
+  // the Hydra tab, first visit with no sketch (2026-12-13): a starter sketch written by the app, opened running
+  const starterId = useRef('');
+  useEffect(() => {
+    if (!lib || tab !== 'hydra' || lib.sketches.length || starterId.current) return;
+    const r = addSketch(lib, t.title === 'Atelier' ? 'Démarrage' : 'Starter', starterSketch({ title: t.title === 'Atelier' ? 'Démarrage' : 'Starter' }));
+    starterId.current = r.sketch.id;
+    setLib(r.library);
+    setStacks((all) => ({ ...all, hydra: [ROOTS.hydra, { s: 'sketch', id: r.sketch.id }] }));
+  }, [lib, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   /** a saved song's track: its song in the Song tab */
   const editSong = (folder: string) => {
     const song = lib?.songs[folder];
@@ -142,10 +154,32 @@ export default function Workshop({ lang, tab, goTab }: { lang: Lang; tab: WsTab;
     go({ s: 'track', folder });
   };
 
+  // the top bar's title and ▶ (shell/current.ts): the track in front, its patch; the Song screen, the song draft
+  const shownTrack = screen.s === 'track' ? screen.folder : undefined;
+  const shownPatch = shownTrack ? lib?.patches[shownTrack] : undefined;
+  const shownTitle = shownTrack ? lib?.tracks.find((x) => x.folder === shownTrack)?.title ?? shownTrack : '';
+  useEffect(() => {
+    if (screen.s === 'song') { setCurrent(undefined); return; }
+    if (!shownTrack) return; // other screens leave the last track named
+    setCurrent({ title: shownTitle, owner: 'patch', play: shownPatch ? () => playCode(shownPatch, 'patch') : undefined });
+  }, [screen.s, shownTrack, shownTitle, shownPatch]);
+
+  // the Song screen's header = the song's name (2026-12-13, the user: the current track's name, not "Song")
+  const [songTitle, setSongTitle] = useState('');
+  useEffect(() => {
+    let off = () => {};
+    void import('../shell/songStore').then(({ songDraft, subscribeSong }) => {
+      const f = (d: ReturnType<typeof songDraft>) => setSongTitle(d.song?.title ?? '');
+      f(songDraft());
+      off = subscribeSong(f);
+    });
+    return () => off();
+  }, []);
+
   const header = (
     <header className="ws-head">
       {stack.length > 1 && <button onClick={back} aria-label={t.back}>‹</button>}
-      <span className="ws-head-title">{screenTitle(screen, t, lib) || t.title}</span>
+      <span className="ws-head-title">{(screen.s === 'song' && songTitle) || screenTitle(screen, t, lib) || t.title}</span>
     </header>
   );
 
@@ -202,7 +236,7 @@ export default function Workshop({ lang, tab, goTab }: { lang: Lang; tab: WsTab;
     case 'song':
       body = (
         <Suspense fallback={<p className="ws-dim">{t.loading}</p>}>
-          <SongScreen lang={lang} lib={lib} setLib={setLib} openTrack={(folder) => { goTab('setlists'); setStacks((all) => ({ ...all, setlists: [ROOTS.setlists, { s: 'track', folder }] })); }} />
+          <SongScreen lang={lang} lib={lib} setLib={setLib} openTrack={(folder) => go({ s: 'track', folder })} openSetlists={() => go({ s: 'setlists' })} />
         </Suspense>
       );
       break;
@@ -239,7 +273,8 @@ export default function Workshop({ lang, tab, goTab }: { lang: Lang; tab: WsTab;
             <label>{t.titlePh}<input value={k.title} maxLength={120} onChange={(e) => update((l) => updateSketch(l, k.id, { title: e.target.value }))} /></label>
           </div>
           <Suspense fallback={<p className="ws-dim">{t.loading}</p>}>
-            <HydraSection key={k.id} t={t} name={k.id} title={k.title} code={k.code} save={(c) => update((l) => updateSketch(l, k.id, { code: c }))} />
+            <HydraSection key={k.id} t={t} name={k.id} title={k.title} code={k.code} autoRun={k.id === starterId.current}
+              save={(c) => update((l) => updateSketch(l, k.id, { code: c }))} />
           </Suspense>
           <div className="ws-actions">
             <button className="ws-danger" onClick={() => { if (confirm(t.confirmDelete(k.title))) { update((l) => deleteSketch(l, k.id)); back(); } }}>{t.delete}</button>

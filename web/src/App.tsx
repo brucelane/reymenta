@@ -122,7 +122,7 @@ export function App() {
   const t = texts(lang);
 
   const switchLang = (l: Lang) => { setLang(l); saveLang(l); };
-  // the shell's tab (2026-12-13: Room | Song | Setlists | Hydra | More, the last one remembered; a show link opens the
+  // the shell's tab (2026-12-13: Room | Song | Hydra | More (Setlists inside Song since the same evening), the last one remembered; a show link opens the
   // room); the Workshop (every tab but Room) is loaded the first time one of its tabs opens, then kept
   const [shellTab, setShellTabState] = useState<ShellTab>(() => initialTab(fromShowLink || /[?&](room|jam)=/.test(location.search)));
   const [wsTab, setWsTab] = useState<WsTab>(() => (shellTab === 'room' ? 'song' : shellTab));
@@ -444,7 +444,7 @@ export function App() {
   const roomInfo = me ? `${me.name[lang]} · ${t.place(me.slot, me.count)}` : '';
   return (
     <Shell lang={lang} setLang={switchLang} tab={shellTab} setTab={setShellTab} playing={localLoop || jamState?.mr === 1}
-      room={roomNode} roomInfo={roomInfo} onLeave={joined ? goHome : undefined}
+      room={roomNode} roomInfo={roomInfo} roomTitle={joined ? jamState?.title : undefined} onLeave={joined ? goHome : undefined}
       extra={<p className="small">{playBadge}{playBadge ? ' · ' : ''}<a href="https://assets.batchass.fr/reymenta/privacy.html" target="_blank" rel="noreferrer">{t.privacyLink}</a></p>}>
       {(shellTab !== 'room' || wsSeen.current) && (wsSeen.current = true) && (
         <Suspense fallback={<p className="small">…</p>}>

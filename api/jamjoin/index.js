@@ -9,6 +9,8 @@
 //   can use up the show's connections or messages that day. The audience server also closes this hub's connections
 //   when the show opens (POST /admin/open);
 // - JAM_ONLINE=off (SWA application setting) closes it at once;
+// - only the rooms in JAM_ROOMS (comma list, default "fraug": one room until the meeting, the user 2026-12-13) get a
+//   token; another code answers 403 {rooms} (one room = the whole Free tier for it: 20 connections, 20k messages);
 // - against bots and floods: Cloudflare Turnstile when TURNSTILE_SECRET is set (the page sends &t=, as for /api/join;
 //   TURNSTILE_SOFT=1 lets players in when Cloudflare can't be reached), and at most IP_TOKENS tokens per address every
 //   IP_WINDOW_MS (kept in the function's memory: best effort, an instance restart forgets it).
@@ -46,6 +48,12 @@ function closedWindow(env) {
   if (!Number.isFinite(from) || !Number.isFinite(until)) return undefined;
   const day = new Date(from);
   return { from: Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()), until };
+}
+
+/** The rooms open (JAM_ROOMS, default "fraug"; "*" = any code). */
+function openRooms(env) {
+  const v = String(env.JAM_ROOMS || 'fraug').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
+  return v.length ? v : ['fraug'];
 }
 
 /** Open now? */
@@ -98,6 +106,8 @@ module.exports = async function (context, req) {
 
   const now = Date.now();
   if (!onlineOpen(env, now)) return reply(403, { closed: true });
+  const rooms = openRooms(env);
+  if (!rooms.includes('*') && !rooms.includes(room)) return reply(403, { rooms: rooms.filter((x) => ROOM_RE.test(x)) });
   const fwd = String((req.headers && (req.headers['x-forwarded-for'] || req.headers['X-Forwarded-For'])) || '');
   const ip = fwd.split(',')[0].trim().replace(/:\d+$/, '');
   if (env.TURNSTILE_SECRET) {
@@ -116,6 +126,7 @@ module.exports = async function (context, req) {
 };
 
 module.exports.onlineOpen = onlineOpen;
+module.exports.openRooms = openRooms;
 module.exports.tokenEnd = tokenEnd;
 module.exports.ipAllowed = ipAllowed;
 module.exports.HUB = HUB;

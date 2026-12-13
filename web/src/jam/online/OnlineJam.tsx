@@ -34,6 +34,8 @@ const BASE = isNativeApp ? 'https://live.brucelane.fr' : '';
 const API = `${BASE}/api/jamjoin`;
 const ROOM_KEY = 'reymenta:jamroom';
 const DEFAULT_ROOM = 'fraug';
+/** one room only until the meeting (2026-12-13, the user; api/jamjoin's JAM_ROOMS): no code to type, no new room */
+const ONE_ROOM = true;
 
 const TEXTS = {
   fr: {
@@ -89,6 +91,7 @@ const TEXTS = {
 type Phase = 'lobby' | 'connecting' | 'playing' | 'full' | 'closed' | 'ended' | 'error' | 'lost' | 'captcha' | 'tooMany';
 
 function initialRoom(): string {
+  if (ONE_ROOM) return DEFAULT_ROOM;
   const q = cleanRoom(new URLSearchParams(location.search).get('room') ?? '');
   if (ROOM_RE.test(q)) return q;
   // "fraug" by default (2026-12-06, the user): everyone lands in the meeting's room unless a link names another one
@@ -209,6 +212,8 @@ export default function OnlineJam({ lang, langSwitch, onHome, onSite }: {
       const t1 = Date.now();
       body = await res.json();
       if (res.status === 403 && body.closed) { synth.close(); setPhase('closed'); return; }
+      const open = (body as { rooms?: string[] }).rooms;
+      if (res.status === 403 && open) { synth.close(); if (open[0]) setRoom(open[0]); setPhase('lobby'); return; }
       if (res.status === 403 && body.captcha) { synth.close(); setPhase('captcha'); return; }
       if (res.status === 429) { synth.close(); setPhase('tooMany'); return; }
       if (!res.ok || !body.url || !body.group || typeof body.now !== 'number') throw new Error(String(res.status));
@@ -414,13 +419,13 @@ export default function OnlineJam({ lang, langSwitch, onHome, onSite }: {
       <p className="tagline oj-intro">{t.intro}</p>
       {msg && <p className="warn">{msg}</p>}
       {phase === 'closed' && onSite && <button className="big" onClick={onSite}>{t.goSite}</button>}
-      <label className="server">
+      {!ONE_ROOM && <label className="server">
         {t.room}
         <input value={room} maxLength={12} autoCapitalize="none" autoCorrect="off" spellCheck={false}
           onChange={(e) => setRoom(cleanRoom(e.target.value))} placeholder="abcde" />
-      </label>
+      </label>}
       <div className="oj-buttons">
-        <button className="workshop-btn" onClick={() => setRoom(newRoomCode())}>{t.create}</button>
+        {!ONE_ROOM && <button className="workshop-btn" onClick={() => setRoom(newRoomCode())}>{t.create}</button>}
         <button className="big" disabled={!ROOM_RE.test(room) || phase === 'connecting'} onClick={() => void enter()}>
           {phase === 'connecting' ? t.connecting : t.join(room || '…')}
         </button>
