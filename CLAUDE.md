@@ -710,3 +710,19 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   shows the bar while it plays, nothing otherwise). PartsView's keys parts are named Synth 1 / 2. Headless Edge at
   360 px (the A10's width): every top-bar button fits, namaste's tabs for each role, ▶ from the top bar (bar 3), no
   page errors.
+- 2026-12-13 (6.12.13.11): **the Riff screen merged into the Song tab, the top bar working everywhere** (the user: "why
+  select a track to make the top buttons work? The Riff section shows what I want, plus the tabs for each instrument:
+  merge it all"). The Song tab = the riff editor + my instrument's tools, tabs by my role (top bar; kept per role,
+  `ws:songTool:<role>`): **bass** Tab (the riff grid) | Piano roll (the bass written on a roll: `riff.ts`
+  `toggleBassKey` / `bassPlace`, frets 0-5 on the lowest string that has the note, else the lowest fret up to 12) |
+  Fretboard | Tuner; **drums** Grid | nanoPAD; **synth** Piano roll | Code (the song's patch, read only). The sections
+  show only while writing; the intro only on an empty song; Setlists = 📋 in the title row; the screen's own ▶ went
+  (the top bar's). **The Riff screen is gone** (RiffScreen.tsx deleted, its menu entry too): a riff is a song of one
+  section; a riff saved before opens as a song (`song.ts` `songFromRiff`: sections of up to 4 bars, "Riff" when it
+  fits one) and is saved as one (`saveSong` drops `riffs[folder]`). A track of mine has "✎ Write this song (Song tab)"
+  above its tabs. **Top bar**: ▶ plays what is in front (a track: its patch; any other screen: the song being written,
+  no longer the last track opened) and is never greyed out (nothing yet: it opens the Song tab); in the **Room**, the
+  role buttons open that instrument when another kind is open (`JamView`: `jt` with my role's first track, else the
+  list). Tests 133/133 (`song.test.ts`: songFromRiff, the bass roll). Headless Edge at 360 px: ▶ from More opens Song,
+  each role's tools, a roll note shown on the tab (fret 2 on D), Code, ▶ plays; the room goes Basse → Batterie →
+  Synthé 1 from the top bar; no page errors. Not tried on a phone.

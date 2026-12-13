@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { Lang } from '../i18n';
 import { STRING_NAMES, TUNINGS, noteName, type TuningName } from '../../../src/core/songGrid';
 import { KITS, isHit, kitHas, setKit, toggleStep, type DrumVoice } from './drums';
-import { MAX_RIFF_BARS, RIFF_LENGTHS, STEPS, KEYS_SOUNDS, addRiffBar, bassAt, fretOf, keyCell, removeRiffBar, setBass, toggleKey, type Riff } from './riff';
+import { MAX_RIFF_BARS, RIFF_LENGTHS, STEPS, KEYS_SOUNDS, addRiffBar, bassAt, bassCell, fretOf, keyCell, removeRiffBar, setBass, toggleBassKey, toggleKey, type Riff } from './riff';
 
 const T = {
   fr: {
@@ -32,7 +32,7 @@ export type RiffPartName = 'bass' | 'keys' | 'drums';
 const DRUM_ROWS: DrumVoice[] = ['bd', 'sd', 'hh', 'oh', 'cp', 'rim', 'lt', 'mt', 'ht', 'cr', 'rd'];
 const BLACK = new Set([1, 3, 6, 8, 10]);
 
-export default function RiffGrid({ lang, riff, edit, parts, part, setPart, now = -1, maxBars = MAX_RIFF_BARS, keysSound = true, kit = true, children }: {
+export default function RiffGrid({ lang, riff, edit, parts, part, setPart, now = -1, maxBars = MAX_RIFF_BARS, keysSound = true, kit = true, bassRoll = false, children }: {
   lang: Lang; riff: Riff; edit: (f: (r: Riff) => Riff) => void;
   /** the parts offered (a switch when more than one) */
   parts: RiffPartName[]; part: RiffPartName; setPart: (p: RiffPartName) => void;
@@ -40,6 +40,8 @@ export default function RiffGrid({ lang, riff, edit, parts, part, setPart, now =
   now?: number; maxBars?: number;
   /** the keys' sound and the drum machine choosers (the show's jam: Live chooses the sound) */
   keysSound?: boolean; kit?: boolean;
+  /** the bass written on a piano roll instead of the tab (2026-12-13; each note placed on the neck by riff.ts bassPlace) */
+  bassRoll?: boolean;
   /** extra buttons on the bars row (play, tempo) */
   children?: React.ReactNode;
 }) {
@@ -47,7 +49,9 @@ export default function RiffGrid({ lang, riff, edit, parts, part, setPart, now =
   const [fret, setFret] = useState(3);
   const [len, setLen] = useState(2);
   // the piano roll's lowest key: around the notes already there, else C3
-  const [keysLow, setKeysLow] = useState(() => (riff.keys.length ? Math.max(24, Math.min(84, Math.floor(Math.min(...riff.keys.map((n) => n.key)) / 12) * 12)) : 48));
+  const roll = part === 'keys' || (part === 'bass' && bassRoll);
+  const rollNotes = part === 'bass' ? riff.bass : riff.keys;
+  const [keysLow, setKeysLow] = useState(() => (rollNotes.length ? Math.max(24, Math.min(84, Math.floor(Math.min(...rollNotes.map((n) => n.key)) / 12) * 12)) : part === 'bass' ? 24 : 48));
 
   const total = riff.bars * STEPS;
   const steps = Array.from({ length: total }, (_, s) => s);
@@ -55,7 +59,7 @@ export default function RiffGrid({ lang, riff, edit, parts, part, setPart, now =
   const cellClass = (s: number, extra = '') => `riff-cell${s % 4 === 0 ? ' beat' : ''}${s % STEPS === 0 ? ' bar' : ''}${s === now ? ' now' : ''}${extra}`;
 
   let grid: React.ReactNode;
-  if (part === 'bass') {
+  if (part === 'bass' && !bassRoll) {
     const names = STRING_NAMES[riff.tuning];
     grid = [3, 2, 1, 0].map((string) => (
       <div key={string} className="riff-row" style={cols}>
@@ -73,15 +77,15 @@ export default function RiffGrid({ lang, riff, edit, parts, part, setPart, now =
         })}
       </div>
     ));
-  } else if (part === 'keys') {
+  } else if (roll) {
     const keys = Array.from({ length: 24 }, (_, k) => keysLow + 23 - k);
     grid = keys.map((key) => (
       <div key={key} className={`riff-row riff-key${BLACK.has(key % 12) ? ' black' : ''}`} style={cols}>
         <span className="riff-name">{key % 12 === 0 || key === keys[0] ? noteName(key) : ''}</span>
         {steps.map((s) => {
-          const c = keyCell(riff, s, key);
+          const c = part === 'bass' ? bassCell(riff, s, key) : keyCell(riff, s, key);
           return <button key={s} className={cellClass(s, c === 'start' ? ' on' : c === 'hold' ? ' hold' : '')}
-            aria-label={`${noteName(key)} ${s + 1}`} onClick={() => edit((r) => toggleKey(r, s, key, len))} />;
+            aria-label={`${noteName(key)} ${s + 1}`} onClick={() => edit((r) => (part === 'bass' ? toggleBassKey(r, s, key, len) : toggleKey(r, s, key, len)))} />;
         })}
       </div>
     ));
@@ -113,6 +117,7 @@ export default function RiffGrid({ lang, riff, edit, parts, part, setPart, now =
 
       {part === 'bass' && (
         <div className="riff-bar">
+          {/* the tuning; the fret picker only on the tab */}
           <select value={riff.tuning} onChange={(e) => {
             const tuning = e.target.value as TuningName;
             // the notes keep their place on the neck (string + fret), the low string retuned
@@ -120,20 +125,22 @@ export default function RiffGrid({ lang, riff, edit, parts, part, setPart, now =
           }}>
             <option value="EADG">E A D G</option><option value="DADG">D A D G</option>
           </select>
-          <span className="ws-dim">{t.fret}</span>
-          <div className="riff-frets">
-            {Array.from({ length: 13 }, (_, f) => (
-              <button key={f} className={`${fret === f ? 'on' : ''}${f > 9 ? ' far' : f > 5 ? ' mid' : ''}`} onClick={() => setFret(f)}>{f}</button>
-            ))}
-          </div>
+          {!bassRoll && <>
+            <span className="ws-dim">{t.fret}</span>
+            <div className="riff-frets">
+              {Array.from({ length: 13 }, (_, f) => (
+                <button key={f} className={`${fret === f ? 'on' : ''}${f > 9 ? ' far' : f > 5 ? ' mid' : ''}`} onClick={() => setFret(f)}>{f}</button>
+              ))}
+            </div>
+          </>}
         </div>
       )}
-      {part === 'keys' && (
+      {roll && (
         <div className="riff-bar">
           <span className="ws-dim">{t.octave}</span>
           <button disabled={keysLow <= 24} onClick={() => setKeysLow((k) => k - 12)}>▼</button>
           <button disabled={keysLow >= 84} onClick={() => setKeysLow((k) => k + 12)}>▲</button>
-          {keysSound && <label>{t.sound} <select value={riff.keysSound} onChange={(e) => edit((r) => ({ ...r, keysSound: e.target.value }))}>
+          {keysSound && part === 'keys' && <label>{t.sound} <select value={riff.keysSound} onChange={(e) => edit((r) => ({ ...r, keysSound: e.target.value }))}>
             {KEYS_SOUNDS.map((s) => <option key={s} value={s}>{s}</option>)}
           </select></label>}
         </div>
@@ -151,7 +158,7 @@ export default function RiffGrid({ lang, riff, edit, parts, part, setPart, now =
           {RIFF_LENGTHS.map((l, i) => <button key={l} className={len === l ? 'on' : ''} onClick={() => setLen(l)}>{t.lengths[i]}</button>)}
         </div>
       )}
-      <p className="ws-dim ws-small">{part === 'bass' ? t.tapHint : part === 'keys' ? t.keysHint : ''}</p>
+      <p className="ws-dim ws-small">{roll ? t.keysHint : part === 'bass' ? t.tapHint : ''}</p>
 
       <div className="riff-grid-wrap"><div className="riff-grid">{grid}</div></div>
     </>

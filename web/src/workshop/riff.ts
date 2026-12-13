@@ -94,6 +94,31 @@ export function keyCell(r: Riff, step: number, key: number): 'start' | 'hold' | 
   return '';
 }
 
+/**
+ * Where a key sits on the bass (2026-12-13, the bass written as a piano roll): frets 0-5 on the lowest string that has
+ * it (the user plays low on the neck), else the lowest fret up to 12; undefined below the low string or too high.
+ */
+export function bassPlace(r: Riff, key: number): { string: number; fret: number } | undefined {
+  const open = TUNINGS[r.tuning];
+  const opts = open.map((o, string) => ({ string, fret: key - o })).filter((o) => o.fret >= 0 && o.fret <= 12);
+  if (!opts.length) return undefined;
+  return opts.find((o) => o.fret <= 5) ?? opts.reduce((a, b) => (b.fret < a.fret ? b : a));
+}
+
+/** A bass note toggled from the piano roll: the note starting there with that key goes, else it is placed (bassPlace). */
+export function toggleBassKey(r: Riff, step: number, key: number, len: number): Riff {
+  const i = r.bass.findIndex((x) => x.step === step && x.key === key);
+  if (i >= 0) return { ...r, bass: r.bass.filter((_, j) => j !== i) };
+  const p = bassPlace(r, key);
+  return p ? setBass(r, { step, string: p.string, fret: p.fret, len }) : r;
+}
+
+/** Does a bass note sound at `step` with that key? 'start' | 'hold' | ''. */
+export function bassCell(r: Riff, step: number, key: number): 'start' | 'hold' | '' {
+  for (const n of r.bass) if (n.key === key && step >= n.step && step < n.step + n.len) return n.step === step ? 'start' : 'hold';
+  return '';
+}
+
 /** The fret of a bass note. */
 export const fretOf = (r: Riff, n: RiffNote) => n.key - TUNINGS[r.tuning][n.string ?? 0];
 

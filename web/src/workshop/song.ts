@@ -112,6 +112,26 @@ export const setSection = (s: Song, i: number, change: Partial<Pick<SongSection,
   } : x)),
 });
 
+/**
+ * A riff as a song (2026-12-13, the Riff screen merged into the Song tab): cut into sections of up to 4 bars, each
+ * played once; a riff of 1-4 bars is one section, "Riff".
+ */
+export function songFromRiff(r: Riff, title: string, lang: 'fr' | 'en' = 'fr'): Song {
+  const names = SECTION_NAMES[lang];
+  const sections: SongSection[] = [];
+  for (let from = 0; from < r.bars && sections.length < MAX_SECTIONS; from += MAX_SECTION_BARS) {
+    const bars = Math.min(MAX_SECTION_BARS, r.bars - from);
+    const a = from * STEPS, b = (from + bars) * STEPS;
+    const cut = (l: RiffNote[]) => l.filter((n) => n.step >= a && n.step < b).map((n) => ({ ...n, step: n.step - a, len: Math.min(n.len, b - n.step) }));
+    sections.push({
+      name: r.bars <= MAX_SECTION_BARS ? 'Riff' : names[sections.length] ?? `${names[1]} ${sections.length + 1}`,
+      times: 1,
+      riff: { ...r, bars, bass: cut(r.bass), keys: cut(r.keys), drums: { ...r.drums, bars: r.drums.bars.slice(from, from + bars) } },
+    });
+  }
+  return { version: 1, title: title.slice(0, 120), bpm: r.bpm, tuning: r.tuning, keysSound: r.keysSound, kit: r.drums.kit, sections };
+}
+
 /** The whole song as one riff (every section's bars × its times, in order), capped at MAX_SONG_BARS. */
 export function flattenSong(s: Song): Riff {
   const bass: RiffNote[] = [], keys: RiffNote[] = [], bars: DrumBar[] = [];

@@ -52,12 +52,10 @@ const loadTab = (r: Role): TabId => {
   try { const v = localStorage.getItem(`ws:trackTab:${r}`) as TabId; return [...ROLE_TABS[r], ...COMMON].includes(v) ? v : ROLE_TABS[r][0]; } catch { return ROLE_TABS[r][0]; }
 };
 
-export function TrackScreen({ t, lang, lib, folder, cat, setLib, update, fretboard, deleted, editRiff, editSong }: {
+export function TrackScreen({ t, lang, lib, folder, cat, setLib, update, fretboard, deleted, editSong }: {
   t: WTexts; lang: Lang; lib: Library; folder: string; cat?: Catalogue; setLib: (l: Library) => void;
   update: (f: (l: Library) => Library) => void; fretboard: () => void; deleted: () => void;
-  /** a track made in the Riff screen: open it there again */
-  editRiff?: () => void;
-  /** a song built in the Song tab (2026-12-13): opens it there */
+  /** a song or riff of mine (2026-12-13): written again in the Song tab */
   editSong?: () => void;
 }) {
   const track = lib.tracks.find((x) => x.folder === folder);
@@ -176,8 +174,6 @@ export function TrackScreen({ t, lang, lib, folder, cat, setLib, update, fretboa
             <label>{t.bpm}<input type="number" inputMode="decimal" min={20} max={400} value={track.bpm ?? ''}
               onChange={(e) => { const v = Number(e.target.value); if (v >= 1 && v <= 999) change({ bpm: v }, (x) => setTempo(x, v)); }} /></label>
           </div>
-          {editRiff && <button className="ws-link" onClick={editRiff}>{lang === 'fr' ? 'Modifier le riff' : 'Edit the riff'}</button>}
-          {editSong && <button className="ws-link" onClick={editSong}>{lang === 'fr' ? 'Modifier le morceau (sections)' : 'Edit the song (sections)'}</button>}
           <button className="ws-link" onClick={fretboard}>{t.fretboard}: {PITCH_NAMES[tonality.root]} {MODES[tonality.mode].label}</button>
           {tab && (
             <>
@@ -225,6 +221,7 @@ export function TrackScreen({ t, lang, lib, folder, cat, setLib, update, fretboa
   return (
     <section className="ws-track">
       <SongBar lang={lang} folder={folder} code={lib.patches[folder]} onClock={setClock} showMix={current === 'mix'} />
+      {editSong && <button className="ws-link" onClick={editSong}>✎ {lang === 'fr' ? 'Écrire ce morceau (onglet Morceau)' : 'Write this song (Song tab)'}</button>}
       <nav className="ws-ttabs" role="tablist">
         {tabs.map((x) => (
           <button key={x} role="tab" aria-selected={x === current} className={`${x === current ? 'on' : ''}${COMMON.includes(x) ? ' common' : ''}`} onClick={() => pick(x)}>{L[x]}</button>

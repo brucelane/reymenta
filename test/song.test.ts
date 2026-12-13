@@ -86,3 +86,35 @@ test('song: saved as my track (tab with the sections, drums, patch), read back f
   const r2 = saveSong(lib, { ...demo(), bpm: 100 }, { folder: r.folder, setlist: lib.setlists[0].name });
   assert.ok(typeof r2 !== 'string' && r2.folder === r.folder && r2.library.setlists[0].tracks.length === 1);
 });
+
+test('a riff saved before the merge becomes a song: sections of up to 4 bars, notes moved, a short riff one "Riff"', async () => {
+  const { newRiff, addRiffBar, setBass: sb } = await import('../web/src/workshop/riff');
+  const { songFromRiff } = await import('../web/src/workshop/song');
+  let r = newRiff({ bpm: 90 });
+  for (let k = 0; k < 5; k++) r = addRiffBar(r); // 6 bars
+  r = sb(r, { step: 0, string: 0, fret: 0, len: 4 });
+  r = sb(r, { step: 5 * 16 + 2, string: 1, fret: 2, len: 30 }); // bar 6, cut at the riff's end
+  const s = songFromRiff(r, 'Old riff', 'en');
+  assert.equal(s.sections.length, 2);
+  assert.deepEqual(s.sections.map((x) => [x.name, x.riff.bars, x.times]), [['Intro', 4, 1], ['Verse', 2, 1]]);
+  assert.equal(s.sections[1].riff.bass[0].step, 16 + 2);
+  assert.ok(s.sections[1].riff.bass[0].len <= 14);
+  assert.equal(s.bpm, 90);
+  assert.equal(songBars(s), 6);
+  const one = songFromRiff(newRiff(), 'x');
+  assert.deepEqual(one.sections.map((x) => x.name), ['Riff']);
+  assert.equal(typeof validateSong(s), 'object');
+});
+
+test('the bass on a piano roll: a key placed low on the neck, toggled off, nothing below the low string', async () => {
+  const { newRiff, toggleBassKey, bassCell, bassPlace } = await import('../web/src/workshop/riff');
+  const r = newRiff(); // EADG: E1 = 28
+  assert.deepEqual(bassPlace(r, 31), { string: 0, fret: 3 }); // G1: low string, fret 3
+  assert.deepEqual(bassPlace(r, 52), { string: 3, fret: 9 }); // E3: nowhere within 0-5, the lowest fret
+  assert.equal(bassPlace(r, 27), undefined);
+  const a = toggleBassKey(r, 0, 33, 4); // A1: 5th fret on the low E (frets 0-5 on the lowest string)
+  assert.deepEqual(a.bass.map((n) => [n.key, n.string]), [[33, 0]]);
+  assert.equal(bassCell(a, 2, 33), 'hold');
+  assert.equal(toggleBassKey(a, 0, 33, 4).bass.length, 0);
+  assert.equal(toggleBassKey(r, 0, 20, 4).bass.length, 0);
+});

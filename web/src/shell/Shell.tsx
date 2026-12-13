@@ -95,9 +95,14 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
             );
           })}
         </span>
-        <button className={`shell-play${playing ? ' on' : ''}`} disabled={!playing && !canPlay} title={playing ? t.stop : canPlay ? t.play : t.noSong}
+        {/* never greyed out: with nothing to play yet it opens the Song tab, where a song starts (2026-12-13) */}
+        <button className={`shell-play${playing ? ' on' : ''}`} title={playing ? t.stop : canPlay ? t.play : t.noSong}
           aria-label={playing ? t.stop : t.play}
-          onClick={() => { if (playing) stopAll(); else void (cur?.play ? cur.play() : playSong()).catch(() => undefined); }}>{playing ? '■' : '▶'}</button>
+          onClick={() => {
+            if (playing) stopAll();
+            else if (!canPlay) setTab('song');
+            else void (cur?.play ? cur.play() : playSong()).catch(() => undefined);
+          }}>{playing ? '■' : '▶'}</button>
         <span className="shell-what" title={title}>{title}</span>
         {song && songCurrent && tab !== 'room' && (
           <span className="shell-bpm">

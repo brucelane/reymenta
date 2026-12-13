@@ -3,7 +3,7 @@
 // Lazy-loaded by App.tsx, so the Show page doesn't carry it.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 // the WebApp's icons (lucide-react, same version) for the same things: Setlist, Tracks, Fretboard, Hydra, Help...
-import { CircleHelp, Disc3, Download, Gauge, Guitar, ListMusic, Music, Sparkles, Users, Workflow } from 'lucide-react';
+import { CircleHelp, Disc3, Download, Gauge, Guitar, ListMusic, Sparkles, Users, Workflow } from 'lucide-react';
 import { isNativeApp, savedServer } from '../connection';
 import type { Lang } from '../i18n';
 import { ArtistsScreen, AboutScreen } from './Artists';
@@ -38,15 +38,12 @@ const HydraSection = lazy(() => import('./HydraSection'));
 const GroovesScreen = lazy(() => import('./GroovesScreen'));
 // the tuner (2026-11-20), shared with the Show page
 const Tuner = lazy(() => import('../tuner/Tuner'));
-// the riff editor (2026-12-06): bass tab, piano roll, drums
-const RiffScreen = lazy(() => import('./RiffScreen'));
 const SongScreen = lazy(() => import('./SongScreen'));
-const riffLabel = (lang: Lang) => (lang === 'fr' ? 'Riff (basse, clavier, batterie)' : 'Riff (bass, keys, drums)');
 
 type Screen =
   | { s: 'home' } | { s: 'setlists' } | { s: 'setlist'; name: string; pub?: boolean } | { s: 'tracks' }
   | { s: 'track'; folder: string } | { s: 'fretboard'; folder?: string } | { s: 'artists' } | { s: 'about' } | { s: 'data' }
-  | { s: 'sketches' } | { s: 'sketch'; id: string } | { s: 'grooves' } | { s: 'tuner' } | { s: 'riff'; folder?: string } | { s: 'song' };
+  | { s: 'sketches' } | { s: 'sketch'; id: string } | { s: 'grooves' } | { s: 'tuner' } | { s: 'song' };
 
 /** the shell's tabs the Workshop fills (2026-12-13), each with its own stack of screens */
 // no Setlists tab since 2026-12-13 (the user: "use them in Song like in the WebApp"): the Song tab opens them
@@ -78,11 +75,16 @@ export default function Workshop({ lang, tab, goTab }: { lang: Lang; tab: WsTab;
     setLib(r.library);
     setStacks((all) => ({ ...all, hydra: [ROOTS.hydra, { s: 'sketch', id: r.sketch.id }] }));
   }, [lib, tab]); // eslint-disable-line react-hooks/exhaustive-deps
-  /** a saved song's track: its song in the Song tab */
+  /** a saved song's track: its song in the Song tab; a riff saved before 2026-12-13 becomes a song there (songFromRiff) */
   const editSong = (folder: string) => {
-    const song = lib?.songs[folder];
-    if (!song) return;
-    void import('../shell/songStore').then(({ setSongDraft }) => { setSongDraft({ song, folder }); goTab('song'); });
+    const saved = lib?.songs[folder];
+    const riff = lib?.riffs[folder];
+    if (!saved && !riff) return;
+    const title = lib?.tracks.find((x) => x.folder === folder)?.title ?? 'Riff';
+    void Promise.all([import('../shell/songStore'), import('./song')]).then(([{ setSongDraft }, { songFromRiff }]) => {
+      setSongDraft({ song: saved ?? songFromRiff(riff!, title, lang), folder });
+      goTab('song');
+    });
   };
 
   // the library: loaded once, saved a moment after each change
@@ -159,8 +161,9 @@ export default function Workshop({ lang, tab, goTab }: { lang: Lang; tab: WsTab;
   const shownPatch = shownTrack ? lib?.patches[shownTrack] : undefined;
   const shownTitle = shownTrack ? lib?.tracks.find((x) => x.folder === shownTrack)?.title ?? shownTrack : '';
   useEffect(() => {
-    if (screen.s === 'song') { setCurrent(undefined); return; }
-    if (!shownTrack) return; // other screens leave the last track named
+    // a track in front: its patch; anything else (the Song screen, menus, setlists): the song being written, so the top
+    // bar's ▶ always has something to play (2026-12-13, the user: "why select a track to make the top buttons work?")
+    if (!shownTrack) { setCurrent(undefined); return; }
     setCurrent({ title: shownTitle, owner: 'patch', play: shownPatch ? () => playCode(shownPatch, 'patch') : undefined });
   }, [screen.s, shownTrack, shownTitle, shownPatch]);
 
@@ -190,7 +193,6 @@ export default function Workshop({ lang, tab, goTab }: { lang: Lang; tab: WsTab;
     case 'home':
       body = (
         <nav className="ws-menu">
-          <button onClick={() => go({ s: 'riff' })}><Music aria-hidden />{riffLabel(lang)}</button>
           <button onClick={() => go({ s: 'tracks' })}><Disc3 aria-hidden />{t.tracks}</button>
           <button onClick={() => go({ s: 'fretboard' })}><Guitar aria-hidden />{t.fretboard}</button>
           <button onClick={() => go({ s: 'tuner' })}><Gauge aria-hidden />{t.tuner}</button>
@@ -222,21 +224,12 @@ export default function Workshop({ lang, tab, goTab }: { lang: Lang; tab: WsTab;
     case 'track':
       body = <TrackScreen t={t} lang={lang} lib={lib} folder={screen.folder} cat={cat} setLib={setLib} update={update}
         fretboard={() => go({ s: 'fretboard', folder: screen.folder })} deleted={back}
-        editRiff={lib.riffs[screen.folder] ? () => go({ s: 'riff', folder: screen.folder }) : undefined}
-        editSong={lib.songs[screen.folder] ? () => editSong(screen.folder) : undefined} />;
-      break;
-    case 'riff':
-      body = (
-        <Suspense fallback={<p className="ws-dim">{t.loading}</p>}>
-          <RiffScreen key={screen.folder ?? ''} lang={lang} lib={lib} setLib={setLib} folder={screen.folder}
-            openTrack={(folder) => go({ s: 'track', folder })} />
-        </Suspense>
-      );
+        editSong={lib.songs[screen.folder] || lib.riffs[screen.folder] ? () => editSong(screen.folder) : undefined} />;
       break;
     case 'song':
       body = (
         <Suspense fallback={<p className="ws-dim">{t.loading}</p>}>
-          <SongScreen lang={lang} lib={lib} setLib={setLib} openTrack={(folder) => go({ s: 'track', folder })} openSetlists={() => go({ s: 'setlists' })} />
+          <SongScreen t={t} lang={lang} lib={lib} setLib={setLib} openTrack={(folder) => go({ s: 'track', folder })} openSetlists={() => go({ s: 'setlists' })} />
         </Suspense>
       );
       break;
@@ -303,7 +296,6 @@ function screenTitle(s: Screen, t: WTexts, lib?: Library): string {
     case 'fretboard': return t.fretboard;
     case 'tuner': return t.tuner;
     case 'song': return t.title === 'Atelier' ? 'Morceau' : 'Song';
-    case 'riff': return s.folder ? lib?.tracks.find((x) => x.folder === s.folder)?.title ?? 'Riff' : 'Riff';
     case 'artists': return t.artists;
     case 'about': return t.about;
     case 'data': return t.data;

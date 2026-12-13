@@ -91,6 +91,17 @@ export default function JamView({ lang, state, beat, send, roles = [], onRole, t
   const [role, setRole] = useState(currentRole);
   useEffect(() => subscribeRole(setRole), []);
   const [showAll, setShowAll] = useState(false);
+  // the top bar's instrument switched while an instrument of another kind is open: that kind's first instrument
+  // (2026-12-13, the user: the top buttons should change the context), else back to the list
+  const roleSeen = useRef(role);
+  useEffect(() => {
+    if (roleSeen.current === role) return;
+    roleSeen.current = role;
+    if (!state || state.mine < 0) return;
+    const open = state.tracks[state.mine];
+    if (!open || trackRole(open) === role) return;
+    send({ t: 'jt', k: state.tracks.findIndex((x) => trackRole(x) === role) });
+  }, [role]); // eslint-disable-line react-hooks/exhaustive-deps
   const trackKey = state?.mine ?? -1;
   useEffect(() => setTabId('play'), [trackKey]);
   const roleList = roles.length > 0 ? (
