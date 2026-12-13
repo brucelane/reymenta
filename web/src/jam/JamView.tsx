@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { JamBeatMsg, JamStateMsg } from '../../../src/room/protocol';
 import type { Lang } from '../i18n';
 import { drumPadFor, useNanoPad, useNanoLastNote, type NanoEvent } from '../nanopad';
-import { currentRole, subscribeRole, trackRole } from '../shell/role';
+import { currentRole, subscribeRole, subscribeRolePick, trackRole } from '../shell/role';
 import './jam.css';
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -68,7 +68,7 @@ function degreeColor(degree: number, count: number, trackColor: string): string 
   return `hsl(${Math.round((degree / count) * 300 + 30)} 65% 52%)`;
 }
 
-export default function JamView({ lang, state, beat, send, roles = [], onRole, tabs, local = false, onSong, rolesNote }: {
+export default function JamView({ lang, state, beat, send, roles = [], onRole, tabs, local = false, onSong, rolesNote, pickOnMount = false }: {
   lang: Lang; state?: JamStateMsg; beat?: { msg: JamBeatMsg; at: number }; send: Send;
   /** the other roles, listed after the instruments (picked: onRole, the caller shows it instead of this view) */
   roles?: JamRole[]; onRole?: (id: string) => void;
@@ -81,6 +81,8 @@ export default function JamView({ lang, state, beat, send, roles = [], onRole, t
   onSong?: () => void;
   /** said under the roles (none offered: why) */
   rolesNote?: string;
+  /** shown again after a top-bar instrument tap on a visual role: open that instrument at once */
+  pickOnMount?: boolean;
 }) {
   const t = TEXTS[lang];
   const names = lang === 'fr' ? NAMES_FR : NAMES;
@@ -91,17 +93,24 @@ export default function JamView({ lang, state, beat, send, roles = [], onRole, t
   const [role, setRole] = useState(currentRole);
   useEffect(() => subscribeRole(setRole), []);
   const [showAll, setShowAll] = useState(false);
-  // the top bar's instrument switched while an instrument of another kind is open: that kind's first instrument
-  // (2026-12-13, the user: the top buttons should change the context), else back to the list
-  const roleSeen = useRef(role);
+  // a top-bar instrument tapped (2026-12-13, the user: "a click goes directly into the track"): my role's first
+  // instrument, unless one of that kind is open; none in this jam: back to the list
+  const live = useRef({ state, send });
+  live.current = { state, send };
+  const openMine = (r: string) => {
+    const { state: st, send: sd } = live.current;
+    if (!st) return false;
+    const open = st.mine >= 0 ? st.tracks[st.mine] : undefined;
+    if (open && trackRole(open) === r) return true;
+    const k = st.tracks.findIndex((x) => trackRole(x) === r);
+    if (k >= 0 || open) sd({ t: 'jt', k });
+    return true;
+  };
+  useEffect(() => subscribeRolePick(openMine), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickPending = useRef(pickOnMount);
   useEffect(() => {
-    if (roleSeen.current === role) return;
-    roleSeen.current = role;
-    if (!state || state.mine < 0) return;
-    const open = state.tracks[state.mine];
-    if (!open || trackRole(open) === role) return;
-    send({ t: 'jt', k: state.tracks.findIndex((x) => trackRole(x) === role) });
-  }, [role]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (pickPending.current && state && openMine(currentRole())) pickPending.current = false;
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
   const trackKey = state?.mine ?? -1;
   useEffect(() => setTabId('play'), [trackKey]);
   const roleList = roles.length > 0 ? (

@@ -6,41 +6,52 @@
 // synth player: shell/role.ts), the title = the current track (shell/current.ts), no Setlists tab (in Song, as in
 // the WebApp).
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Drum, Ellipsis, Guitar, Music, Piano, Settings, Sparkles, Users } from 'lucide-react';
+import { CircleHelp, Disc3, Download, Drum, Eye, Guitar, Music, Piano, Settings, Smile, Sparkles, Users, Workflow } from 'lucide-react';
 import type { Lang } from '../i18n';
 import { songDraft, subscribeSong, updateSong } from './songStore';
 import { engineReady, playSong, stopAll } from './transport';
-import { ROLES, currentRole, pickRole, subscribeRole, type Role } from './role';
+import { ROLES, VISUALS, currentRole, currentVisual, pickRole, pickVisual, subscribeRole, subscribeVisual, type Role, type VisualRole } from './role';
 import { currentItem, subscribeCurrent } from './current';
 import './shell.css';
 
 const BassSoundRow = lazy(() => import('../workshop/BassSoundRow'));
 
-export type ShellTab = 'room' | 'song' | 'hydra' | 'more';
-export const SHELL_TABS: ShellTab[] = ['room', 'song', 'hydra', 'more'];
+// 2026-12-13 (the user): no Hydra, tuner or fretboard tab (Hydra is the top bar's visual button, the tuner and the
+// fretboard the bass player's tools in Song) and the More menu's other items as tabs. 'hydra' stays a tab, out of
+// the bottom bar.
+// Artists and About in one tab (the user, same evening)
+export type ShellTab = 'room' | 'song' | 'tracks' | 'grooves' | 'about' | 'data' | 'hydra';
+export const SHELL_TABS: ShellTab[] = ['room', 'song', 'tracks', 'grooves', 'about', 'data', 'hydra'];
+const BOTTOM_TABS: ShellTab[] = ['room', 'song', 'tracks', 'grooves', 'about', 'data'];
 const TAB_KEY = 'reymenta:tab';
 export function initialTab(fromShow: boolean): ShellTab {
   if (fromShow) return 'room';
-  try { const v = localStorage.getItem(TAB_KEY); return v === 'setlists' ? 'song' : SHELL_TABS.includes(v as ShellTab) ? v as ShellTab : 'room'; } catch { return 'room'; }
+  try {
+    const v = localStorage.getItem(TAB_KEY);
+    return v === 'setlists' || v === 'more' ? 'song' : v === 'artists' ? 'about' : SHELL_TABS.includes(v as ShellTab) ? v as ShellTab : 'room';
+  } catch { return 'room'; }
 }
 export const saveTab = (t: ShellTab) => { try { localStorage.setItem(TAB_KEY, t); } catch { /* fine */ } };
 
 const T = {
   fr: {
-    tabs: { room: 'Salle', song: 'Morceau', hydra: 'Hydra', more: 'Plus' } as Record<ShellTab, string>,
+    tabs: { room: 'Salle', song: 'Morceau', tracks: 'Biblio', grooves: 'Grooves', about: 'Infos', data: 'Données', hydra: 'Hydra' } as Record<ShellTab, string>,
     roles: { bass: 'Je joue de la basse', drums: 'Je joue de la batterie', keys: 'Je joue du synthé' } as Record<Role, string>,
+    visuals: { hydra: 'Hydra : je code des visuels', anim: 'Mon animation à l’écran', avatar: 'Mon avatar à l’écran' } as Record<VisualRole, string>,
     play: 'Jouer le morceau', stop: 'Tout arrêter', untitled: 'Morceau sans titre', noSong: 'Aucun morceau : onglet Morceau', bpm: 'bpm', settings: 'Réglages',
     lang: 'Langue', bass: 'Son de la basse (téléphone)', room: 'La salle', leave: 'Quitter la salle', close: 'Fermer', version: 'Version',
   },
   en: {
-    tabs: { room: 'Room', song: 'Song', hydra: 'Hydra', more: 'More' } as Record<ShellTab, string>,
+    tabs: { room: 'Room', song: 'Song', tracks: 'Library', grooves: 'Grooves', about: 'About', data: 'Data', hydra: 'Hydra' } as Record<ShellTab, string>,
     roles: { bass: 'I play bass', drums: 'I play drums', keys: 'I play synth' } as Record<Role, string>,
+    visuals: { hydra: 'Hydra: I code visuals', anim: 'My animation on screen', avatar: 'My avatar on screen' } as Record<VisualRole, string>,
     play: 'Play the song', stop: 'Stop everything', untitled: 'Untitled song', noSong: 'No song: Song tab', bpm: 'bpm', settings: 'Settings',
     lang: 'Language', bass: 'Bass sound (phone)', room: 'The room', leave: 'Leave the room', close: 'Close', version: 'Version',
   },
 };
-const ICONS = { room: Users, song: Music, hydra: Sparkles, more: Ellipsis };
+const ICONS = { room: Users, song: Music, tracks: Disc3, grooves: Workflow, about: CircleHelp, data: Download, hydra: Sparkles };
 const ROLE_ICONS = { bass: Guitar, drums: Drum, keys: Piano };
+const VISUAL_ICONS = { hydra: Sparkles, anim: Eye, avatar: Smile };
 
 export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room, roomInfo, roomTitle, onLeave, extra, children }: {
   lang: Lang; setLang: (l: Lang) => void; tab: ShellTab; setTab: (t: ShellTab) => void;
@@ -70,6 +81,10 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
   const [sheet, setSheet] = useState(false);
   const [role, setRoleState] = useState(currentRole);
   useEffect(() => subscribeRole(setRoleState), []);
+  const [visual, setVisualState] = useState(currentVisual);
+  useEffect(() => subscribeVisual(setVisualState), []);
+  // a visual is lit while what it opened is in front (Hydra's tab, or the room), else the instrument is
+  const visualOn = visual && (tab === 'room' || (visual === 'hydra' && tab === 'hydra')) ? visual : '';
   const [cur, setCur] = useState(currentItem);
   useEffect(() => subscribeCurrent(setCur), []);
   const song = draft.song;
@@ -90,11 +105,24 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
           {ROLES.map((r) => {
             const Icon = ROLE_ICONS[r];
             return (
-              <button key={r} className={role === r ? 'on' : ''} aria-pressed={role === r} title={t.roles[r]} aria-label={t.roles[r]}
+              <button key={r} className={role === r && !visualOn ? 'on' : ''} aria-pressed={role === r && !visualOn} title={t.roles[r]} aria-label={t.roles[r]}
                 onClick={() => {
                   pickRole(r);
                   // into the song being written (Song tab); inside a room, the room's instrument instead (JamView)
                   if (!(tab === 'room' && roomInfo)) setTab('song');
+                }}><Icon aria-hidden /></button>
+            );
+          })}
+          <span className="shell-sep" aria-hidden />
+          {VISUALS.map((v) => {
+            const Icon = VISUAL_ICONS[v];
+            return (
+              <button key={v} className={visualOn === v ? 'on' : ''} aria-pressed={visualOn === v} title={t.visuals[v]} aria-label={t.visuals[v]}
+                onClick={() => {
+                  // a room takes it (the online room's Visuals, the show room's animation or avatar); else Hydra's
+                  // sketches, or the room's join card for the projector's ones
+                  const handled = pickVisual(v);
+                  setTab(handled || v !== 'hydra' ? 'room' : 'hydra');
                 }}><Icon aria-hidden /></button>
             );
           })}
@@ -125,7 +153,7 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
       </div>
 
       <nav className="shell-tabs" role="tablist">
-        {SHELL_TABS.map((id) => {
+        {BOTTOM_TABS.map((id) => {
           const Icon = ICONS[id];
           return (
             <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>

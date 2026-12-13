@@ -737,3 +737,19 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   17:30-22:00 (SHOW_CODE none, SHOW_FORCE removed): `/api/join` kept answering as if open for 5+ minutes (a removed
   setting doesn't restart the API) until a setting was written; `Set-Swa` now deletes first and always writes
   `SETTINGS_REV` last.
+- 2026-12-13 (6.12.13.13): **visuals in the top bar, the More menu as tabs** (the user: "as for music, visuals should
+  have their icons (Hydra, eyes...); remove Hydra, tuner, fretboard from the bottom tabs (they're found elsewhere) and
+  put the rest of the More menu there"). Top bar: bass | drums | synth, a separator, then ✨ Hydra | 👁 my animation |
+  🙂 my avatar (`shell/role.ts` `VisualRole`, `pickVisual`: a listener returns true when a room takes the pick).
+  Hydra: the online room's Visuals role when in it, else the Hydra sketches (`hydra` stays a shell tab, out of the
+  bottom bar); my animation / my avatar: the show room's roles while the show runs (`App` opens them; picked before
+  joining or before the show, they open once it does), else the Room tab. An instrument tap in a room leaves the
+  visual role and opens that instrument (`JamView pickOnMount`; `openMine` on every tap, not only on a role change).
+  The lit button is the visual while what it opened is in front, else the instrument; leaving a room clears it.
+  Bottom tabs: Room | Song | Library (tracks) | Grooves | About | Data (About = the about text, then the artists:
+  one tab, the user's ask; the library counts and the catalogue line moved under Data); the More menu screen is gone
+  (`WS_TABS`; a saved `more` tab opens Song, `artists` opens About). Under
+  480 px the title has its own line under the buttons (six buttons left it 23 px). Headless Edge at 360 px with a
+  stand-in TSWebsocketServer (Live clock + Cinder): seven tabs at 51 px each (six since the About merge), Hydra opens the sketches, 👁 before
+  joining -> Room, after joining it opens My animation, drums / bass taps open Batterie / Basse, 🙂 opens My avatar;
+  no page errors. Tests 133/133. Not tried on a phone.

@@ -3,7 +3,6 @@
 // Lazy-loaded by App.tsx, so the Show page doesn't carry it.
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 // the WebApp's icons (lucide-react, same version) for the same things: Setlist, Tracks, Fretboard, Hydra, Help...
-import { CircleHelp, Disc3, Download, Gauge, Guitar, ListMusic, Sparkles, Users, Workflow } from 'lucide-react';
 import { isNativeApp, savedServer } from '../connection';
 import type { Lang } from '../i18n';
 import { ArtistsScreen, AboutScreen } from './Artists';
@@ -42,14 +41,20 @@ const Tuner = lazy(() => import('../tuner/Tuner'));
 const SongScreen = lazy(() => import('./SongScreen'));
 
 type Screen =
-  | { s: 'home' } | { s: 'setlists' } | { s: 'setlist'; name: string; pub?: boolean } | { s: 'tracks' }
+  | { s: 'setlists' } | { s: 'setlist'; name: string; pub?: boolean } | { s: 'tracks' }
   | { s: 'track'; folder: string } | { s: 'fretboard'; folder?: string } | { s: 'artists' } | { s: 'about' } | { s: 'data' }
   | { s: 'sketches' } | { s: 'sketch'; id: string } | { s: 'grooves' } | { s: 'tuner' } | { s: 'song' };
 
 /** the shell's tabs the Workshop fills (2026-12-13), each with its own stack of screens */
 // no Setlists tab since 2026-12-13 (the user: "use them in Song like in the WebApp"): the Song tab opens them
-export type WsTab = 'song' | 'hydra' | 'more';
-const ROOTS: Record<WsTab, Screen> = { song: { s: 'song' }, hydra: { s: 'sketches' }, more: { s: 'home' } };
+// no More menu since 2026-12-13 (the user: "remove Hydra, tuner, fretboard from the tabs, they're found elsewhere; the
+// rest of the menu as tabs"): Hydra opens from the top bar's visual button (its tab stays, out of the bottom bar);
+// the tuner and the fretboard are the bass player's tools in Song.
+export type WsTab = 'song' | 'tracks' | 'grooves' | 'about' | 'data' | 'hydra';
+export const WS_TABS: WsTab[] = ['song', 'tracks', 'grooves', 'about', 'data', 'hydra'];
+const ROOTS: Record<WsTab, Screen> = {
+  song: { s: 'song' }, tracks: { s: 'tracks' }, grooves: { s: 'grooves' }, about: { s: 'about' }, data: { s: 'data' }, hydra: { s: 'sketches' },
+};
 
 const LAN_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 const bundled = validateArtists(artistsJson);
@@ -60,7 +65,7 @@ export default function Workshop({ lang, tab, goTab }: { lang: Lang; tab: WsTab;
   const [saveFailed, setSaveFailed] = useState(false);
   const [cat, setCat] = useState<Catalogue | undefined>();
   const [catDone, setCatDone] = useState(false);
-  const [stacks, setStacks] = useState<Record<WsTab, Screen[]>>(() => ({ song: [ROOTS.song], hydra: [ROOTS.hydra], more: [ROOTS.more] }));
+  const [stacks, setStacks] = useState<Record<WsTab, Screen[]>>(() => Object.fromEntries(WS_TABS.map((x) => [x, [ROOTS[x]]])) as Record<WsTab, Screen[]>);
   const stack = stacks[tab];
   // a top-bar instrument tapped: the Song tab on what is being written (a track open there stays; setlists and lists
   // go back to the song)
@@ -197,21 +202,6 @@ export default function Workshop({ lang, tab, goTab }: { lang: Lang; tab: WsTab;
 
   let body: React.ReactNode;
   switch (screen.s) {
-    case 'home':
-      body = (
-        <nav className="ws-menu">
-          <button onClick={() => go({ s: 'tracks' })}><Disc3 aria-hidden />{t.tracks}</button>
-          <button onClick={() => go({ s: 'fretboard' })}><Guitar aria-hidden />{t.fretboard}</button>
-          <button onClick={() => go({ s: 'tuner' })}><Gauge aria-hidden />{t.tuner}</button>
-          <button onClick={() => go({ s: 'grooves' })}><Workflow aria-hidden />{t.grooves}</button>
-          <button onClick={() => go({ s: 'artists' })}><Users aria-hidden />{t.artists}</button>
-          <button onClick={() => go({ s: 'about' })}><CircleHelp aria-hidden />{t.about}</button>
-          <button onClick={() => go({ s: 'data' })}><Download aria-hidden />{t.data}</button>
-          <p className="ws-dim">{t.counts(lib.setlists.length, lib.tracks.length, Object.keys(lib.tabs).length)}</p>
-          <p className="ws-dim">{cat ? t.publicFrom(cat.base !== PUBLIC_LIBRARY) : catDone ? t.offline : t.loading}</p>
-        </nav>
-      );
-      break;
     case 'setlists':
       body = <SetlistsScreen t={t} lib={lib} cat={cat} update={update} open={(name, pub) => go({ s: 'setlist', name, pub })} />;
       break;
@@ -250,10 +240,24 @@ export default function Workshop({ lang, tab, goTab }: { lang: Lang; tab: WsTab;
       body = <ArtistsScreen t={t} lang={lang} artists={cat?.artists.length ? cat.artists : bundled.artists} base={cat?.artists.length ? cat.base : ''} />;
       break;
     case 'about':
-      body = <AboutScreen t={t} lang={lang} about={cat?.about ?? bundled.about} base={cat?.about ? cat.base : ''} />;
+      // About and the artists in one tab (2026-12-13)
+      body = (
+        <>
+          <AboutScreen t={t} lang={lang} about={cat?.about ?? bundled.about} base={cat?.about ? cat.base : ''} />
+          <h2 className="ws-sub">{t.artists}</h2>
+          <ArtistsScreen t={t} lang={lang} artists={cat?.artists.length ? cat.artists : bundled.artists} base={cat?.artists.length ? cat.base : ''} />
+        </>
+      );
       break;
     case 'data':
-      body = <DataScreen t={t} lib={lib} setLib={setLib} />;
+      // the library's counts and where the public catalogue comes from (were under the More menu)
+      body = (
+        <>
+          <DataScreen t={t} lib={lib} setLib={setLib} />
+          <p className="ws-dim">{t.counts(lib.setlists.length, lib.tracks.length, Object.keys(lib.tabs).length)}</p>
+          <p className="ws-dim">{cat ? t.publicFrom(cat.base !== PUBLIC_LIBRARY) : catDone ? t.offline : t.loading}</p>
+        </>
+      );
       break;
     case 'grooves':
       body = (

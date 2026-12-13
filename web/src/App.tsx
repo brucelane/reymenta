@@ -17,6 +17,7 @@ import type { LocalPlay } from './jam/localPlay';
 const Workshop = lazy(() => import('./workshop/Workshop'));
 import { Shell, initialTab, saveTab, type ShellTab } from './shell/Shell';
 import { onStopAll } from './shell/transport';
+import { setVisual, subscribeRolePick, subscribeVisualPick } from './shell/role';
 import type { WsTab } from './workshop/Workshop';
 // the tuner (2026-11-20): its own chunk, loaded when opened
 // the Jam (2026-11-20, studies/reymenta-jam.md): its own chunk
@@ -84,6 +85,29 @@ export function App() {
   // Wi-Fi blip), and the phone fell back to the track list; it's picked again after the welcome
   const jamTrackRef = useRef(-1);
   const [jamState, setJamState] = useState<JamStateMsg | undefined>();
+  // the top bar's visuals (2026-12-13): the show room takes my animation and my avatar while the show runs (picked
+  // before that, they open once it does); an instrument tapped leaves them and opens that instrument (JamView)
+  const roomRef = useRef({ me: false, sh: false });
+  roomRef.current = { me: !!me, sh: !!jamState?.sh };
+  const pendingVisual = useRef<VisualRole>('');
+  const [pickOnMount, setPickOnMount] = useState(false);
+  const openVisual = (v: VisualRole) => {
+    if (jamTrackRef.current >= 0) { jamTrackRef.current = -1; conn.current?.send({ t: 'jt', k: -1 }); }
+    setJamVisual(v);
+  };
+  useEffect(() => subscribeVisualPick((v) => {
+    if (v === 'hydra') return false;
+    if (roomRef.current.me && roomRef.current.sh) { openVisual(v); return true; }
+    pendingVisual.current = v;
+    return false;
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (me && jamState?.sh && pendingVisual.current) { openVisual(pendingVisual.current); pendingVisual.current = ''; }
+  }, [me, jamState?.sh]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => subscribeRolePick(() => {
+    pendingVisual.current = '';
+    setJamVisual((cur) => { if (cur) setPickOnMount(true); return ''; });
+  }), []);
   const [jamBeat, setJamBeat] = useState<{ msg: JamBeatMsg; at: number } | undefined>();
   // the instruments on the phone's own synth (2026-12-13) while Live isn't there (no Link peer) or the jam is closed:
   // pads, knobs and the riff loop play here instead of going to the server (only this phone hears them)
@@ -102,7 +126,7 @@ export function App() {
     if (local && !localRef.current) void import('./jam/localPlay').then(({ LocalPlay }) => { localRef.current ??= new LocalPlay(jamState?.bpm); });
     if (!local && localRef.current?.looping) { localRef.current.stopRiff(); setLocalLoop(false); } // Live took over
   }, [local]); // eslint-disable-line react-hooks/exhaustive-deps
-  const leaveJam = () => { jamTrackRef.current = -1; if (animRef.current) conn.current?.send({ t: 'ja', k: 0 }); animRef.current = 0; setMyAnim(0); setJamVisual(''); conn.current?.send({ t: 'jam', on: false }); conn.current?.send({ t: 'vis', on: false }); };
+  const leaveJam = () => { setVisual(''); pendingVisual.current = ''; jamTrackRef.current = -1; if (animRef.current) conn.current?.send({ t: 'ja', k: 0 }); animRef.current = 0; setMyAnim(0); setJamVisual(''); conn.current?.send({ t: 'jam', on: false }); conn.current?.send({ t: 'vis', on: false }); };
   const tabOpenRef = useRef(false);
   const [tab, setTab] = useState<TabMsg | undefined>();
   const [clock, setClock] = useState<ClockAt | undefined>();
@@ -380,7 +404,7 @@ export function App() {
       {me && <Suspense fallback={null}><VisBackground shader={visShader} clock={clock} beat={jamBeat} hue={hue} /></Suspense>}
       {me && !jamVisual && (
         <Suspense fallback={<p className="small">…</p>}>
-          <JamView lang={lang} state={jamState} beat={jamBeat} roles={jamState?.sh ? roles : []} rolesNote={t.showOff} tabs={instrumentTabs} local={local} onSong={() => setShellTab('song')} send={(msg) => {
+          <JamView key={pickOnMount ? 'pick' : 'list'} pickOnMount={pickOnMount} lang={lang} state={jamState} beat={jamBeat} roles={jamState?.sh ? roles : []} rolesNote={t.showOff} tabs={instrumentTabs} local={local} onSong={() => setShellTab('song')} send={(msg) => {
             const m = msg as PhoneMessage;
             if (m.t === 'jt') {
               // another instrument ends my loop on this phone (the server does the same with its own)
@@ -394,14 +418,16 @@ export function App() {
           }} onRole={(id) => {
             // a visual role: no instrument (its notes and knobs released by the server)
             if (jamTrackRef.current >= 0) { jamTrackRef.current = -1; conn.current?.send({ t: 'jt', k: -1 }); }
+            setPickOnMount(false);
             setJamVisual(id as VisualRole);
+            setVisual(id as VisualRole);
           }} />
         </Suspense>
       )}
       {me && jamVisual && (
         <div className="jam-visual-bar">
           <b>{jamVisual === 'anim' ? t.visPad : t.visEmo}</b>
-          <button onClick={() => setJamVisual('')}>{t.visChange}</button>
+          <button onClick={() => { setJamVisual(''); setVisual(''); }}>{t.visChange}</button>
         </div>
       )}
       {me && jamVisual === 'anim' && <AnimPick lang={lang} mine={myAnim} onPick={pickAnim} />}

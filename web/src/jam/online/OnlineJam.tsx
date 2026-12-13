@@ -21,6 +21,7 @@ import { hydraStarter, strudelStarter } from './starters';
 import { JamSynth } from './synth';
 import type { JamBeatMsg, JamStateMsg } from '../../../../src/room/protocol';
 import type { JamRole, JamTab, JamTrack } from '../JamView';
+import { setVisual, subscribeRolePick, subscribeVisualPick } from '../../shell/role';
 import { riffPart, type Riff } from '../../workshop/riff';
 import './online.css';
 
@@ -134,6 +135,7 @@ export default function OnlineJam({ lang, langSwitch, onHome, onSite }: {
   const end = (p: Phase) => {
     const s = session.current;
     session.current = undefined;
+    setVisual(''); // the top bar's Hydra was this room's Visuals role
     if (s) {
       s.timers.forEach((id) => window.clearInterval(id));
       try { s.room.leave(); } catch { /* socket gone */ }
@@ -296,7 +298,23 @@ export default function OnlineJam({ lang, langSwitch, onHome, onSite }: {
   };
 
   const input = (msg: unknown) => { const s = session.current; if (s && s.room.input(msg)) setState(s.room.state()); };
-  const pickRole = (r: Role) => { session.current?.room.setRole(r); setRoleState(r); setNote(''); };
+  const pickRole = (r: Role) => { session.current?.room.setRole(r); setRoleState(r); setNote(''); setVisual(r === 'visuals' ? 'hydra' : ''); };
+  // the top bar (2026-12-13): Hydra = this room's Visuals role; an instrument tapped = back to the music, on it
+  const [pickOnMount, setPickOnMount] = useState(false);
+  const pickRoleRef = useRef(pickRole);
+  pickRoleRef.current = pickRole;
+  const roleRef = useRef(role);
+  roleRef.current = role;
+  useEffect(() => subscribeVisualPick((v) => {
+    if (v !== 'hydra' || !session.current) return false;
+    pickRoleRef.current('visuals');
+    return true;
+  }), []);
+  useEffect(() => subscribeRolePick(() => {
+    if (!session.current || roleRef.current === 'music') return;
+    setPickOnMount(true);
+    pickRoleRef.current('music');
+  }), []);
   const share = (k: 'h' | 's', code: string) => {
     const s = session.current;
     if (!s) return 'wait' as const;
@@ -372,7 +390,7 @@ export default function OnlineJam({ lang, langSwitch, onHome, onSite }: {
 
         {role === 'music' && (
           <Suspense fallback={<p className="small">…</p>}>
-            <JamView lang={lang} state={state} beat={beat} send={input} roles={roles} tabs={instrumentTabs}
+            <JamView pickOnMount={pickOnMount} lang={lang} state={state} beat={beat} send={input} roles={roles} tabs={instrumentTabs}
               onRole={(id) => { if (state.mine >= 0) input({ t: 'jt', k: -1 }); pickRole(id as Role); }} />
           </Suspense>
         )}

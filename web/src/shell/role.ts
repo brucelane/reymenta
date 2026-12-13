@@ -27,11 +27,42 @@ export function subscribeRole(f: (r: Role) => void): () => void {
 const pickers = new Set<(r: Role) => void>();
 export function pickRole(r: Role): void {
   setRole(r);
+  setVisual('');
   pickers.forEach((f) => f(r));
 }
 export function subscribeRolePick(f: (r: Role) => void): () => void {
   pickers.add(f);
   return () => { pickers.delete(f); };
+}
+
+// The visual roles next to the instruments in the top bar (2026-12-13, the user: "as for music, visuals get their
+// icons: Hydra, eyes..."): Hydra (sketches; the online room's Visuals), my animation and my avatar on the projector
+// (the show's room). A listener that handles a pick (in a room) returns true; nobody: the shell opens what fits.
+export type VisualRole = 'hydra' | 'anim' | 'avatar';
+export const VISUALS: VisualRole[] = ['hydra', 'anim', 'avatar'];
+let visual: VisualRole | '' = '';
+const visualListeners = new Set<(v: VisualRole | '') => void>();
+const visualPickers = new Set<(v: VisualRole) => boolean>();
+export const currentVisual = () => visual;
+export function setVisual(v: VisualRole | ''): void {
+  if (v === visual) return;
+  visual = v;
+  visualListeners.forEach((f) => f(v));
+}
+export function subscribeVisual(f: (v: VisualRole | '') => void): () => void {
+  visualListeners.add(f);
+  return () => { visualListeners.delete(f); };
+}
+/** a top-bar visual tapped: true when a room took it */
+export function pickVisual(v: VisualRole): boolean {
+  setVisual(v);
+  let handled = false;
+  visualPickers.forEach((f) => { if (f(v)) handled = true; });
+  return handled;
+}
+export function subscribeVisualPick(f: (v: VisualRole) => boolean): () => void {
+  visualPickers.add(f);
+  return () => { visualPickers.delete(f); };
 }
 
 /** A jam track's role: drums, else a notes track by its lowest note (bass under C3, as the phone's own synth splits
