@@ -726,3 +726,14 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   list). Tests 133/133 (`song.test.ts`: songFromRiff, the bass roll). Headless Edge at 360 px: ▶ from More opens Song,
   each role's tools, a roll note shown on the tab (fret 2 on D), Code, ▶ plays; the room goes Basse → Batterie →
   Synthé 1 from the top bar; no page errors. Not tried on a phone.
+- 2026-12-13 (6.12.13.12): **a top-bar instrument goes straight into the track** (the user: "a click on an instrument
+  should go directly into the track, a new one or the last edited, saved in localStorage"). `shell/role.ts` `pickRole`
+  (every tap, even on the instrument already picked) + `subscribeRolePick`: the shell opens the Song tab (inside a
+  joined room it stays there: the room switches instrument), the Workshop's Song stack goes back to the song being
+  written unless a track or the song is already in front (setlists and lists close), and the Song screen opens on the
+  part's writing tab. The song is the draft kept in `reymenta:songDraft` (a new one when there is none). Headless Edge
+  at 360 px: from More (drums: Grille, 11 rows), from the Setlists list (bass: Tablature, 4 strings), from the Room not
+  joined (synth: Piano roll, 24 keys); no page errors. Also: `live/Show-Access.ps1 plan -NoCode` run for 18 December
+  17:30-22:00 (SHOW_CODE none, SHOW_FORCE removed): `/api/join` kept answering as if open for 5+ minutes (a removed
+  setting doesn't restart the API) until a setting was written; `Set-Swa` now deletes first and always writes
+  `SETTINGS_REV` last.

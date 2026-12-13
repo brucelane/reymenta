@@ -22,6 +22,18 @@ export function subscribeRole(f: (r: Role) => void): () => void {
   return () => { listeners.delete(f); };
 }
 
+// A tap on a top-bar instrument, even the one already picked (2026-12-13, the user: "a click on an instrument goes
+// directly into the track, a new one or the last edited"): the Song tab opens on the song being written, writing.
+const pickers = new Set<(r: Role) => void>();
+export function pickRole(r: Role): void {
+  setRole(r);
+  pickers.forEach((f) => f(r));
+}
+export function subscribeRolePick(f: (r: Role) => void): () => void {
+  pickers.add(f);
+  return () => { pickers.delete(f); };
+}
+
 /** A jam track's role: drums, else a notes track by its lowest note (bass under C3, as the phone's own synth splits
  *  them: localPlay.synthChannel); effects (echo, reverb, the X-Y filter) go to the synth player, the sound shaper. */
 export function trackRole(t: { k: string; base?: number }): Role {

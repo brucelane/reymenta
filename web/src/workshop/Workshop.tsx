@@ -17,6 +17,7 @@ import {
 import { starterSketch, validateHydra } from './hydra';
 import { download, loadLibrary, loadText, saveLibrary, saveText } from './storage';
 import { setCurrent } from '../shell/current';
+import { subscribeRolePick } from '../shell/role';
 import { playCode } from '../shell/transport';
 import { wtexts, type WTexts } from './texts';
 import { TrackScreen } from './TrackScreen';
@@ -61,6 +62,12 @@ export default function Workshop({ lang, tab, goTab }: { lang: Lang; tab: WsTab;
   const [catDone, setCatDone] = useState(false);
   const [stacks, setStacks] = useState<Record<WsTab, Screen[]>>(() => ({ song: [ROOTS.song], hydra: [ROOTS.hydra], more: [ROOTS.more] }));
   const stack = stacks[tab];
+  // a top-bar instrument tapped: the Song tab on what is being written (a track open there stays; setlists and lists
+  // go back to the song)
+  useEffect(() => subscribeRolePick(() => setStacks((all) => {
+    const top = all.song[all.song.length - 1];
+    return top.s === 'track' || top.s === 'song' ? all : { ...all, song: [ROOTS.song] };
+  })), []);
   const setStack = (f: (st: Screen[]) => Screen[]) => setStacks((all) => ({ ...all, [tab]: f(all[tab]) }));
   const screen = stack[stack.length - 1];
   const top = useRef<HTMLElement>(null);

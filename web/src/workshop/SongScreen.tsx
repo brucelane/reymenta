@@ -16,7 +16,7 @@ import {
 } from './song';
 import { setSongDraft, songDraft, subscribeSong, updateSong, type SongDraft } from '../shell/songStore';
 import { engineReady } from '../shell/transport';
-import { currentRole, setRole, subscribeRole } from '../shell/role';
+import { currentRole, setRole, subscribeRole, subscribeRolePick } from '../shell/role';
 
 const Tuner = lazy(() => import('../tuner/Tuner'));
 
@@ -95,6 +95,8 @@ export default function SongScreen({ t: wt, lang, lib, setLib, openTrack, openSe
   useEffect(() => subscribeRole(setPartState), []);
   const [tool, setToolState] = useState<ToolId>(() => loadTool(currentRole()));
   useEffect(() => { setToolState(loadTool(part)); }, [part]);
+  // a top-bar instrument tapped: straight to writing its part
+  useEffect(() => subscribeRolePick(() => setToolState('write')), []);
   const writing = tool === 'write' || tool === 'roll';
   const setTool = (x: ToolId) => { setToolState(x); try { localStorage.setItem(`ws:songTool:${part}`, x); } catch { /* blocked */ } };
   const [bar, setBar] = useState(-1); // the song's bar playing, -1 stopped

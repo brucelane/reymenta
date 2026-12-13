@@ -10,7 +10,7 @@ import { Drum, Ellipsis, Guitar, Music, Piano, Settings, Sparkles, Users } from 
 import type { Lang } from '../i18n';
 import { songDraft, subscribeSong, updateSong } from './songStore';
 import { engineReady, playSong, stopAll } from './transport';
-import { ROLES, currentRole, setRole, subscribeRole, type Role } from './role';
+import { ROLES, currentRole, pickRole, subscribeRole, type Role } from './role';
 import { currentItem, subscribeCurrent } from './current';
 import './shell.css';
 
@@ -91,7 +91,11 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
             const Icon = ROLE_ICONS[r];
             return (
               <button key={r} className={role === r ? 'on' : ''} aria-pressed={role === r} title={t.roles[r]} aria-label={t.roles[r]}
-                onClick={() => setRole(r)}><Icon aria-hidden /></button>
+                onClick={() => {
+                  pickRole(r);
+                  // into the song being written (Song tab); inside a room, the room's instrument instead (JamView)
+                  if (!(tab === 'room' && roomInfo)) setTab('song');
+                }}><Icon aria-hidden /></button>
             );
           })}
         </span>
