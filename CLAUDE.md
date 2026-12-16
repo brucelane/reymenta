@@ -756,3 +756,14 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
 
 ### Changed (2026-12-16, 6.12.16.1: riff, song, drums, xyFilter, nanopad shared with the WebApp)
 The WebApp's 12-14 copies had drifted (song names' default language, the X-Y filter's drum test, comments). The WebApp is now the source: `scripts/sync-core.mjs` copies `riff.ts`, `song.ts`, `drumGrid.ts`, `xyFilter.ts` into `src/core` (`web/src/workshop/riff|song|drums|xyFilter.ts` are one-line re-exports) and `nanopad.ts` to `web/src/nanopad.ts` (`WEB_FILES`, also listed in `src/core/web-files.json`); `test/core.test.ts` checks both. Edit them in the WebApp, then `pnpm sync-core`. Behaviour: the riff patch header says "written as a riff" (was "in the Reymenta Workshop"); the rest as before (every call passes the language). tsc clean, tests 133/133.
+
+### Changed (2026-12-16, 6.12.16.2: the Play listing after a metadata rejection)
+Play refused the listing's full description ("agissez en temps réel sur la performance !", typed in the Console): it must
+describe the app's functions. `store/google-play/listing.md` has new FR/EN texts (writing songs by instrument, setlists and
+exports, practice tools, the concert room). `scripts/store-shots.mjs` rewritten for the shell: reuses running dev servers
+(else starts them with `JAM_OPEN=1`), a fresh browser context per language, a demo song seeded in localStorage (fretted, no
+open string but low E: the track screen marks the others orange), 6 shots per language and device (Song bass / drums /
+synth, setlists, the saved track, the room's bass pads); `--out`, `--only`. The old join/play shots deleted.
+Same day, the SWA deploy failed ("Platform 'java' version '' is unsupported": Oryx now detects Java in `android/`): the
+workflow builds the page itself (pnpm 10, Node 22) and uploads `dist` with `skip_app_build: true`; the API (`api/`) is
+still built by Oryx. Same fix in the WebApp.
