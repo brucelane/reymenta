@@ -1,10 +1,10 @@
 // The Workshop's pure logic (studies/reymenta-workshop.md step 3): library validation/merge, import detection, the tab
 // editor's note operations, the public index, the fretboard, and the /api/library route.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { computeBars, fretBass } from '../src/core/songGrid';
 import { handleLibrary, libraryFile } from '../src/server/library';
@@ -20,7 +20,9 @@ import {
 } from '../web/src/workshop/tabEdit';
 
 const FIX = join(import.meta.dirname, 'fixtures', 'library');
-const REPO_TAB = join(import.meta.dirname, '..', '..', 'assets', 'glsl', 'hexbolt', 'hexbolt.tab.json');
+// hexbolt was archived on 2026-12-16 (repos/scripts/archive-tracks.mjs): assets/archives/glsl, or assets/glsl once restored
+const REPO_TAB = ['glsl', 'archives/glsl'].map((d) => join(import.meta.dirname, '..', '..', 'assets', ...d.split('/'), 'hexbolt', 'hexbolt.tab.json'))
+  .find((p) => existsSync(p)) ?? join(import.meta.dirname, '..', '..', 'assets', 'glsl', 'hexbolt', 'hexbolt.tab.json');
 
 /** what the WebApp's Track pane needs: TabData fields, notes in tabbass, tab = fretBass of them */
 function assertValidTab(t: WTab) {
@@ -125,10 +127,10 @@ test('validation refuses bad tabs and cleans tracks', () => {
 });
 
 test('import detection: library, track.json, tab.json, setlist, junk', () => {
-  const track = readFileSync(join(import.meta.dirname, '..', '..', 'assets', 'glsl', 'hexbolt', 'track.json'), 'utf8');
+  const track = readFileSync(join(dirname(REPO_TAB), 'track.json'), 'utf8');
   assert.equal(detectImport(track).kind, 'track');
   assert.equal(detectImport(readFileSync(REPO_TAB, 'utf8')).kind, 'tab');
-  assert.equal(detectImport(readFileSync(join(import.meta.dirname, '..', '..', 'assets', 'nmn.json'), 'utf8')).kind, 'setlist');
+  assert.equal(detectImport(readFileSync(join(import.meta.dirname, '..', '..', 'assets', 'bl.json'), 'utf8')).kind, 'setlist');
   assert.equal(detectImport(exportLibrary(emptyLibrary())).kind, 'library');
   assert.equal(detectImport('nope').kind, 'unknown');
   assert.equal(detectImport('[1,2]').kind, 'unknown');

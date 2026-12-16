@@ -767,3 +767,16 @@ synth, setlists, the saved track, the room's bass pads); `--out`, `--only`. The 
 Same day, the SWA deploy failed ("Platform 'java' version '' is unsupported": Oryx now detects Java in `android/`): the
 workflow builds the page itself (pnpm 10, Node 22) and uploads `dist` with `skip_app_build: true`; the API (`api/`) is
 still built by Oryx. Same fix in the WebApp.
+
+### Changed (2026-12-16, 6.12.16.5: BL songs 0-139 out of the public library)
+The user archived BL songs 0-139 (`repos/scripts/archive-tracks.mjs`: `assets/archives/glsl`, out of `bl.json`), so
+the public library (built from setlist `bl`) went from 156 tracks to 19; rebuilt and published the same day
+(assets.batchass.fr/library: 19 tracks, the old patches 404). Tests: `hardwarepatch.test.ts` now reads
+`assets/glsl/benthicremorse/benthicremorse.hw.strudel.js` (the library only carries plain twins, and amenfurnace is
+archived); `workshop.test.ts` finds hexbolt's tab in `assets/archives/glsl` or `assets/glsl`.
+
+### Changed (2026-12-16, 6.12.16.6: stand-ins for the SH-4d drums)
+The WebApp's hardware patches now call `await sh4dKit(...)` and `.sh4ddrums(...)` (drums on the SH-4d's rhythm part):
+`web/src/workshop/strudelEngine.ts` has a do-nothing `sh4dKit` and `.sh4ddrums()` (the parts play on the phone's own
+samples). `test/hardwarepatch.test.ts` evaluates every `*.hw.strudel.js` with an `sh4dKit(` call in `assets/glsl` and
+`assets/archives/glsl` (`scale`/`voicing` stubbed: @strudel/tonal isn't a dependency), events within 64 cycles.

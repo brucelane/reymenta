@@ -216,10 +216,11 @@ function withMix(code: string): string {
 // own sound (the public library's amenfurnace said "an1xVoice is not defined").
 g.an1xVoice = async () => undefined;
 g.sh4dVoice = async () => undefined;
+g.sh4dKit = async () => undefined;
 g.an1xVoiceForget = () => undefined;
 g.sh4dVoiceForget = () => undefined;
 g.trackSamples = async () => undefined;
-for (const m of ['srvmidi', 'vis']) {
+for (const m of ['srvmidi', 'vis', 'sh4ddrums']) {
   if (!(m in Pattern.prototype)) Pattern.prototype[m] = function (this: unknown) { return this; };
 }
 
