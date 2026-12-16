@@ -753,3 +753,6 @@ Les tests internes ne comptent pas pour l'accès à la production. Pour ça, il 
   stand-in TSWebsocketServer (Live clock + Cinder): seven tabs at 51 px each (six since the About merge), Hydra opens the sketches, 👁 before
   joining -> Room, after joining it opens My animation, drums / bass taps open Batterie / Basse, 🙂 opens My avatar;
   no page errors. Tests 133/133. Not tried on a phone.
+
+### Changed (2026-12-16, 6.12.16.1: riff, song, drums, xyFilter, nanopad shared with the WebApp)
+The WebApp's 12-14 copies had drifted (song names' default language, the X-Y filter's drum test, comments). The WebApp is now the source: `scripts/sync-core.mjs` copies `riff.ts`, `song.ts`, `drumGrid.ts`, `xyFilter.ts` into `src/core` (`web/src/workshop/riff|song|drums|xyFilter.ts` are one-line re-exports) and `nanopad.ts` to `web/src/nanopad.ts` (`WEB_FILES`, also listed in `src/core/web-files.json`); `test/core.test.ts` checks both. Edit them in the WebApp, then `pnpm sync-core`. Behaviour: the riff patch header says "written as a riff" (was "in the Reymenta Workshop"); the rest as before (every call passes the language). tsc clean, tests 133/133.

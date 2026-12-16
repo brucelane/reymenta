@@ -1,7 +1,8 @@
-// The Korg nanoPAD through Web MIDI (2026-12-08): finger drumming on its 12 pads and a low/high cut on its X-Y pad, in
-// the Jams (show and online, JamView) and the Workshop (track and Riff screens). Read by the page itself (Chrome/Edge on
-// the Acer or the Mac; localhost or https only: Web MIDI needs a secure page), so nothing goes through a server. On
-// Windows a MIDI port has one owner: TSWebsocketServer must not open the nanoPAD (it isn't in midi-autoopen.json).
+// The Korg nanoPAD through Web MIDI (2026-12-08): finger drumming on its 12 pads and a low/high cut on its X-Y pad
+// (WebApp components/NanoPad.tsx; Reymenta's Jams and Workshop). Shared with Reymenta (2026-12-16): this file is the
+// source, Reymenta's web/src/nanopad.ts a copy (its `pnpm sync-core`). Read by the page itself (Chrome/
+// Edge, localhost or https only: Web MIDI needs a secure page), so nothing goes through TSWebsocketServer. On Windows a
+// MIDI port has one owner: TSWebsocketServer must not open the nanoPAD (not in assets/midi-autoopen.json, no route).
 // The nanoPAD's scene 1 (captured on the Acer, assets/hardware/nanoPAD.json): channel 1, pads bottom row 36 38 40 42 44
 // 46, top row 39 48 45 43 51 49 (GM drum notes), velocity-sensitive; X-Y pad CC 42 = X (left to right), CC 43 = Y
 // (bottom to top), CC 44 = touch (127 on, 0 off). Any other scene's notes still come through (index -1).
