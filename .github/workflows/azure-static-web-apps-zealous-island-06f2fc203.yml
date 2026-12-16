@@ -31,20 +31,17 @@ jobs:
           cache: pnpm
       # Built here, not by Oryx: since 2026-12-16 Oryx detects Java in the Capacitor android/ folder and fails
       # ("Platform 'java' version '' is unsupported"); skip_app_build uploads dist as it is.
-      # Before the OIDC step: its npm install writes @actions/* into package.json (pnpm's frozen lockfile refuses it).
+      # No npm install of @actions/core for the OIDC token (it broke pnpm's node_modules): github-script gives `core`.
       - name: Build the app
         run: |
           pnpm install --frozen-lockfile
           pnpm run build
-      - name: Install OIDC Client from Core Package
-        run: npm install @actions/core@1.6.0 @actions/http-client
       - name: Get Id Token
         uses: actions/github-script@v6
         id: idtoken
         with:
            script: |
-               const coredemo = require('@actions/core')
-               return await coredemo.getIDToken()
+               return await core.getIDToken()
            result-encoding: string
       - name: Build And Deploy
         id: builddeploy
