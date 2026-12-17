@@ -775,6 +775,13 @@ the public library (built from setlist `bl`) went from 156 tracks to 19; rebuilt
 `assets/glsl/benthicremorse/benthicremorse.hw.strudel.js` (the library only carries plain twins, and amenfurnace is
 archived); `workshop.test.ts` finds hexbolt's tab in `assets/archives/glsl` or `assets/glsl`.
 
+### Fixed (2026-12-17, 6.12.17.1: the room's Riff tab showed no notes)
+The rehearsal on the A22: in Synth 1's Riff tab a tapped piano-roll note didn't light up. The riff grid's styles are all
+under `.ws` (the Workshop's root) and the room's `RoomRiff` section wasn't inside one, so the notes were stored but not
+drawn (the bass tab only showed its fret numbers); now `ws riff room-riff`, with `.room-riff.ws` in `jam.css` undoing
+the Workshop page's layout. Debug APK installed on the A22. Note: a tap only writes the note; it sounds once the loop
+is sent ("Loop it in the jam").
+
 ### Changed (2026-12-16, 6.12.16.6: stand-ins for the SH-4d drums)
 The WebApp's hardware patches now call `await sh4dKit(...)` and `.sh4ddrums(...)` (drums on the SH-4d's rhythm part):
 `web/src/workshop/strudelEngine.ts` has a do-nothing `sh4dKit` and `.sh4ddrums()` (the parts play on the phone's own

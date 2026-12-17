@@ -49,3 +49,5 @@
 .jam-tabs button { flex: 1; min-width: 5em; padding: 8px 10px; border-radius: 10px; border: 1px solid #ffffff33; background: #ffffff10; color: inherit; font-size: 15px; }
 .jam-tabs button.on { background: hsl(var(--hue, 220) 70% 55%); border-color: transparent; color: #000; font-weight: 600; }
 .room-riff { background: #0c0c10cc; border-radius: 12px; padding: 8px; }
+/* the riff section carries .ws for the grid's styles (2026-12-17), but not the Workshop page's layout */
+.room-riff.ws { min-height: 0; max-width: none; margin: 0; padding: 8px; }

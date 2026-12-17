@@ -85,7 +85,8 @@ export default function RoomRiff({ lang, kind, parts, beatAt, looping, onSend, o
   };
 
   return (
-    <section className="riff room-riff">
+    // ws: the riff grid's styles are all under .ws (lit notes, cell sizes); without it a tapped note didn't show (2026-12-17)
+    <section className="ws riff room-riff">
       <p className="ws-dim ws-small">{t.hint}</p>
       <RiffGrid lang={lang} riff={riff} edit={edit} parts={parts} part={part} setPart={setPart} now={now} maxBars={MAX_BARS} keysSound={keysSound} kit={kit} />
       <div className="riff-bar">
