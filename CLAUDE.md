@@ -787,3 +787,10 @@ The WebApp's hardware patches now call `await sh4dKit(...)` and `.sh4ddrums(...)
 `web/src/workshop/strudelEngine.ts` has a do-nothing `sh4dKit` and `.sh4ddrums()` (the parts play on the phone's own
 samples). `test/hardwarepatch.test.ts` evaluates every `*.hw.strudel.js` with an `sh4dKit(` call in `assets/glsl` and
 `assets/archives/glsl` (`scale`/`voicing` stubbed: @strudel/tonal isn't a dependency), events within 64 cycles.
+
+### Changed (2026-12-17, 6.12.17.2: the join carousel's app clips re-recorded)
+`music` and `strudel` (web/public/showcase, from 2026-11-22) showed the old start screen and Workshop. `scripts/showcase-app-clips.mjs`
+follows the shell now: Join (`button.big`) > "Tous les instruments" > Synthé 1, the pads centred first (the lowest row sat under
+the bottom tabs, so taps opened Infos), a melody for the 15 Fa# hijaz pads; the Workshop = the Biblio tab > ambivalence > the
+track's Code tab (role `keys` in localStorage), lpf(700) live-coded to 1400 as before. Recorded on the Acer against Start-Dev
+(audience + reymenta); eyes, circles, phone, vj, ableton unchanged (no app UI in them).

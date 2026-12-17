@@ -77,15 +77,18 @@ async function record(page, name, act) {
 const browser = await puppeteer.launch({ executablePath: chrome, headless: true,
   args: ['--hide-scrollbars', '--autoplay-policy=no-user-gesture-required'] });
 try {
-  // the Jam: Synth 1, a melody on the pads at the jam's 110 bpm (eighth notes)
+  // the Jam: Synthé 1, a melody on the pads (2026-12-17: Join in the room, then "Tous les instruments")
   const jam = await newPage(browser);
   await jam.goto(`${URL}?demo`, { waitUntil: 'networkidle0' });
-  await jam.click('button.jam-btn'); await wait(2500);
-  if (!await clickText(jam, '.jam-tracks button', 'Synth 1')) throw new Error('no Synth 1 track in the jam (is it open?)');
+  await jam.click('button.big'); await wait(2500);
+  await clickText(jam, 'button', 'Tous les instruments'); await wait(800);
+  if (!await clickText(jam, '.jam-tracks button', 'Synthé 1')) throw new Error('no Synthé 1 track in the jam (is it open?)');
   await wait(1500);
+  // the lowest pad row is under the bottom tab bar at 576 px: taps there would open a tab
+  await jam.$eval('.jam-pads', (e) => e.scrollIntoView({ block: 'center' })); await wait(500);
   const pads = await jam.$$eval('.jam-pad', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
-  // pad order: row 0 = La5; row 1 = La4 Do5 Re5 Mi5 Sol5; row 2 = La3 Do4 Re4 Mi4 Sol4
-  const melody = [6, 8, 9, 3, 2, 9, 8, 6, 7, 8, 1, 3, 4, 5, 0, 4, 3, 1, 9, 8, 6];
+  // pad order (FRAUG Jam, Fa# hijaz): row 0 = Fa#5; row 1 = Fa#4 Sol4 La#4 Si4 Do#5 Ré5 Mi5; row 2 = Fa#3 Sol3 La#3 Si3 Do#4 Ré4 Mi4
+  const melody = [1, 2, 3, 4, 5, 4, 3, 2, 3, 2, 1, 12, 13, 14, 1, 6, 5, 4, 3, 2, 1, 0];
   await record(jam, 'music', async () => {
     await wait(400);
     for (const i of melody) {
@@ -95,14 +98,17 @@ try {
     await wait(400);
   });
 
-  // Strudel in the Workshop: the track "ambivalence", Play
+  // Strudel in the Workshop: the track "ambivalence", Play (2026-12-17: Biblio tab, then the track's Code tab, which
+  // the keys role shows)
   const ws = await newPage(browser);
+  await ws.evaluateOnNewDocument(() => { localStorage.setItem('reymenta:role', 'keys'); });
   await ws.goto(URL, { waitUntil: 'networkidle0' });
-  await ws.click('button.workshop-btn:not(.jam-btn)'); await wait(1500);
-  await clickText(ws, 'button', 'Morceaux'); await wait(1500);
-  if (!await clickText(ws, 'button', 'ambivalence')) throw new Error('no track "ambivalence" in the Workshop');
+  await wait(1000);
+  await clickText(ws, 'button', 'Biblio'); await wait(1500); // the bottom tab, there whatever the Room shows
+  if (!await clickText(ws, 'button.ws-row', 'ambivalence')) throw new Error('no track "ambivalence" in the Biblio');
   await wait(2000);
-  await clickText(ws, 'button', 'Strudel'); await wait(4000);
+  if (!await clickText(ws, '.ws-ttabs button', 'Code')) throw new Error('no Code tab on the track');
+  await wait(4000);
   await ws.$eval('.ws-strudel', (e) => e.scrollIntoView());
   await wait(500);
   // where "700" of the bass's lpf(700) is drawn in the editor, to live-code it while it plays
