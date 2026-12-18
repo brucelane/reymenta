@@ -794,3 +794,7 @@ follows the shell now: Join (`button.big`) > "Tous les instruments" > Synthé 1,
 the bottom tabs, so taps opened Infos), a melody for the 15 Fa# hijaz pads; the Workshop = the Biblio tab > ambivalence > the
 track's Code tab (role `keys` in localStorage), lpf(700) live-coded to 1400 as before. Recorded on the Acer against Start-Dev
 (audience + reymenta); eyes, circles, phone, vj, ableton unchanged (no app UI in them).
+- 2026-12-18 (6.12.18.1): no code change; version bumped for a new Play versionCode (6121801). Debug APK installed on the
+  phones plugged in (`.\android.ps1 -Build`), release AAB built (`.\android.ps1 -Release -NoWeb`) for the user to upload.
+  The jam's names (Tabla → Percussion, clips as in Live, Basse Filtre + Résonance) come from `assets/jam/jam.json`, sent
+  by the server: no app change needed for them.
