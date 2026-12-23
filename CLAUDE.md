@@ -1,6 +1,6 @@
 # reymenta
 
-The audience side of Reymenta (**18 December 2026**: a collaborative audiovisual jam right after the French Riviera Ableton User Group meeting; no Reymenta set performed that night, the 23 January 2027 date is cancelled; run sheet `../abletonmeeting/run-of-show.md`): a phone page and an audience server that turns the
+The audience side of Reymenta (**next: 22 January 2027, 18h, La Traverse, Vence**: the FRAUG presents Live 13, then Reymenta + guests (La Vida Music) play live, the audience plays along; `web/public/fraug/` updated 2026-12-23. **First: 18 December 2026**: a collaborative audiovisual jam right after the French Riviera Ableton User Group meeting; no Reymenta set performed that night, the 23 January 2027 date is cancelled; run sheet `../abletonmeeting/run-of-show.md`): a phone page and an audience server that turns the
 room's tilt/shake/touch/emoji into Cinder uniforms `iAud0..iAud31` (260..291). Overview, decisions and the plan:
 `../studies/reymenta-audience.md`. How to run: `README.md`.
 

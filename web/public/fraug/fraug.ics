@@ -21,13 +21,12 @@ TZNAME:CEST
 END:DAYLIGHT
 END:VTIMEZONE
 BEGIN:VEVENT
-UID:fraug-2026-12-18@live.brucelane.fr
-DTSTAMP:20261126T120000Z
-DTSTART;TZID=Europe/Paris:20261218T180000
-DTEND;TZID=Europe/Paris:20261218T200000
-SUMMARY:French Riviera Ableton User Group : Live 13 + jam audiovisuel
-LOCATION:Cyberkiosc\, rue de l'Hôtel Dieu (sous la Mairie)\, 06560 Valbonne
-DESCRIPTION:Ableton Live 13 (bêta)\, le format .als\, des sets Ableton écrits par du code\, puis un jam audiovisuel où le public joue depuis son téléphone. Entrée libre. https://live.brucelane.fr/fraug/
+UID:fraug-2027-01-22@live.brucelane.fr
+DTSTAMP:20261223T120000Z
+DTSTART;TZID=Europe/Paris:20270122T180000
+SUMMARY:French Riviera Ableton User Group : Live 13\, puis Reymenta + invités
+LOCATION:La Traverse\, 06140 Vence
+DESCRIPTION:Les nouveautés d'Ableton Live 13\, puis Reymenta + invités (La Vida Music) en live\, musique et visuels\; le public participe depuis son téléphone. Entrée libre\, bar et restauration sur place. https://live.brucelane.fr/fraug/
 URL:https://live.brucelane.fr/fraug/
 END:VEVENT
 END:VCALENDAR
