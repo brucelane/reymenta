@@ -22,10 +22,11 @@ END:DAYLIGHT
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:fraug-2027-01-22@live.brucelane.fr
-DTSTAMP:20261223T120000Z
+DTSTAMP:20261224T120000Z
 DTSTART;TZID=Europe/Paris:20270122T180000
+DTEND;TZID=Europe/Paris:20270122T220000
 SUMMARY:French Riviera Ableton User Group : Live 13\, puis Reymenta + invités
-LOCATION:La Traverse\, 06140 Vence
+LOCATION:La Traverse\, 269 avenue Alphonse Toreille\, 06140 Vence
 DESCRIPTION:Les nouveautés d'Ableton Live 13\, puis Reymenta + invités (La Vida Music) en live\, musique et visuels\; le public participe depuis son téléphone. Entrée libre\, bar et restauration sur place. https://live.brucelane.fr/fraug/
 URL:https://live.brucelane.fr/fraug/
 END:VEVENT
