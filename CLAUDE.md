@@ -798,3 +798,6 @@ track's Code tab (role `keys` in localStorage), lpf(700) live-coded to 1400 as b
   phones plugged in (`.\android.ps1 -Build`), release AAB built (`.\android.ps1 -Release -NoWeb`) for the user to upload.
   The jam's names (Tabla → Percussion, clips as in Live, Basse Filtre + Résonance) come from `assets/jam/jam.json`, sent
   by the server: no app change needed for them.
+- 2026-12-24 (6.12.24.1): `join-qr.mjs` checks the pane's height too: a pane a row or two short cut the QR's bottom
+  (unreadable). The address line is dropped first; if the code itself doesn't fit, it says "Pane too short for the QR".
+  Start-Dev.ps1's bottom row is now 50% of the window's height (was 45%).

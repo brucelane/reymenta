@@ -33,15 +33,21 @@ async function draw() {
   shown = url;
   console.clear();
   if (!url) { console.log('No network address (Wi-Fi off?). Phone on USB: http://localhost:5192'); return; }
-  // the address first (a short pane cuts the bottom), the code, then the hints only if the pane has room
+  // the address, the code, then the hint, as far as the pane has room
   const qr = (await QRCode.toString(url, { type: 'terminal', small: true, errorCorrectionLevel: 'L' })).replace(/\n+$/, '');
   // a pane narrower than the code wraps its lines: no readable code, so say so (2026-12-01)
   const width = Math.max(...qr.split('\n').map((l) => l.replace(/\x1b\[[0-9;]*m/g, '').length));
   const cols = process.stdout.columns || 0;
   if (cols && cols < width) { console.log(`${url}\nPane too narrow for the QR (${cols} < ${width} columns): widen it.`); return; }
-  console.log(`${url}\n${qr}`);
-  const rows = process.stdout.rows || 0;
-  if (!fixed && rows >= qr.split('\n').length + 3) console.log('USB phone: http://localhost:5192');
+  // too short a pane cut the code's bottom (2026-12-24): the address goes first, then the code itself. No newline at
+  // the end, it would scroll the first line away when the code just fits
+  const height = qr.split('\n').length;
+  const rows = process.stdout.rows || Infinity;
+  if (rows < height) { console.log(`${url}\nPane too short for the QR (${rows} < ${height} rows): make it taller.`); return; }
+  const lines = [qr];
+  if (rows > height) lines.unshift(url);
+  if (!fixed && rows >= height + 3) lines.push('USB phone: http://localhost:5192');
+  process.stdout.write(lines.join('\n'));
 }
 await draw();
 setInterval(() => { draw().catch(() => {}); }, 10000);
