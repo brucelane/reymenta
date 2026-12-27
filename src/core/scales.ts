@@ -20,6 +20,13 @@ export const MODES: Record<string, { label: string; steps: number[] }> = {
   // the FRAUG jam on Hijaz Creep (2026-11-29): F# G A# B C# D E
   hijaz: { label: "hijaz (phrygian dominant)", steps: [0, 1, 4, 5, 7, 8, 10] },
 };
+/** the modes + three dark ones of the user's taste: the Compose pane's and liveext's fills' scales */
+export const SCALES: Record<string, { label: string; steps: number[] }> = {
+  ...MODES,
+  hungarianMinor: { label: "hungarian minor", steps: [0, 2, 3, 6, 7, 8, 11] },
+  neapolitanMinor: { label: "neapolitan minor", steps: [0, 1, 3, 5, 7, 8, 11] },
+  doubleHarmonic: { label: "double harmonic", steps: [0, 1, 4, 5, 7, 8, 11] },
+};
 export type ModeName = keyof typeof MODES;
 export const isModeName = (m: unknown): m is ModeName => typeof m === "string" && Object.prototype.hasOwnProperty.call(MODES, m);
 

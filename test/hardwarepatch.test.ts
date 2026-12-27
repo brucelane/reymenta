@@ -21,11 +21,11 @@ test('a hardware patch evaluates with the stand-ins', { skip: !existsSync(LIB) }
   const { transpiler } = await import('@strudel/transpiler');
   const noop = async () => undefined;
   await core.evalScope(core, mini, {
-    setcpm: () => {}, setcps: () => {}, samples: noop, an1xVoice: noop, sh4dVoice: noop, sh4dKit: noop,
+    setcpm: () => {}, setcps: () => {}, samples: noop, an1xVoice: noop, sh4dVoice: noop, sh4dKit: noop, dlProgram: noop, swapSounds: noop,
     an1xVoiceForget: () => undefined, sh4dVoiceForget: () => undefined, trackSamples: noop, mix: () => undefined,
   });
   const proto = core.Pattern.prototype as Record<string, unknown>;
-  for (const m of ['srvmidi', 'vis', 'bassist', 'sh4ddrums']) if (!(m in proto)) proto[m] = function (this: unknown) { return this; };
+  for (const m of ['srvmidi', 'srvcc', 'vis', 'bassist', 'sh4ddrums']) if (!(m in proto)) proto[m] = function (this: unknown) { return this; };
   const code = readFileSync(LIB, 'utf8');
   const { output } = transpiler(code, { wrapAsync: true, addReturn: true, emitMiniLocations: false });
   const pat = await (0, eval)(output);
@@ -62,6 +62,24 @@ test('every hardware patch with an SH-4d kit evaluates', async () => {
       if (!(pat instanceof core.Pattern) || !pat.queryArc(0, 64).length) failed.push(`${p}: no events`);
     } catch (e) {
       failed.push(`${p}: ${(e as Error).message}`);
+    }
+  }
+  assert.deepEqual(failed, []);
+});
+
+// 2026-12-27: Zelia169 joined the public library
+const PATCHES = join(import.meta.dirname, '..', '..', 'assets', 'public', 'library', 'patches');
+test('every patch of the public library plays notes', { skip: !existsSync(PATCHES) }, async () => {
+  const core = await import('@strudel/core');
+  const { transpiler } = await import('@strudel/transpiler');
+  const failed: string[] = [];
+  for (const n of readdirSync(PATCHES)) {
+    try {
+      const { output } = transpiler(readFileSync(join(PATCHES, n), 'utf8'), { wrapAsync: true, addReturn: true, emitMiniLocations: false });
+      const pat = await (0, eval)(output);
+      if (!(pat instanceof core.Pattern) || !pat.queryArc(0, 64).length) failed.push(`${n}: no events`);
+    } catch (e) {
+      failed.push(`${n}: ${(e as Error).message}`);
     }
   }
   assert.deepEqual(failed, []);

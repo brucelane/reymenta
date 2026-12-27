@@ -2,7 +2,8 @@
 // A "group" is a phrase of k consecutive bars (k = 1, 2, 4 or 8) played N times in a row; the tab draws its first
 // pass only. Two passes are the same when every note starting in them sits at the same place in its bar with the same
 // length, pitch, string and fret (so a changed fingering, a fill or a different answer bar breaks the fold), the bars
-// have the same lengths, and no repeat starts on a section marker (a section's name never gets hidden).
+// have the same lengths, and a group never crosses a section marker (a section's name never gets hidden, and each
+// section starts its own row).
 import type { Bar, TabNote } from "./songGrid";
 
 export interface FoldGroup {
@@ -62,12 +63,17 @@ function foldFlat(bars: Bar[], notes: TabNote[]): FoldGroup[] {
   // cost[i]: bars drawn from bar i to the end (+ 0.001 per group); pick[i]: the group starting there
   const cost = new Array<number>(n + 1).fill(0);
   const pick: { k: number; reps: number }[] = new Array(n);
+  // a group ends before the next section (2026-12-24): a phrase crossing a marker (an intro's last bar = the fill
+  // ending every 4 bars of A) was drawn half on the intro's row, half on A's, and the playhead jumped between them
+  let nextSection = n;
   for (let i = n - 1; i >= 0; i--) {
+    const end = nextSection;
+    if (bars[i].sections.length) nextSection = i;
     let best = { k: 1, reps: 1, c: 1.001 + cost[i + 1] };
     for (const k of SIZES) {
-      if (i + k > n) break;
-      // every repeat count this phrase allows (a pass starting on a section marker ends it)
-      for (let reps = 2; i + reps * k <= n; reps++) {
+      if (i + k > end) break;
+      // every repeat count this phrase allows, within the section
+      for (let reps = 2; i + reps * k <= end; reps++) {
         const at = i + (reps - 1) * k;
         if (bars[at].sections.length || !same(i, at, k)) break;
         const c = k + 0.001 + cost[i + reps * k];

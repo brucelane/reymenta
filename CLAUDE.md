@@ -801,3 +801,12 @@ track's Code tab (role `keys` in localStorage), lpf(700) live-coded to 1400 as b
 - 2026-12-24 (6.12.24.1): `join-qr.mjs` checks the pane's height too: a pane a row or two short cut the QR's bottom
   (unreadable). The address line is dropped first; if the code itself doesn't fit, it says "Pane too short for the QR".
   Start-Dev.ps1's bottom row is now 50% of the window's height (was 45%).
+- 2026-12-27 (6.12.27.1): **Zelia169's 16 songs in the public library** (the user: so that Zelia's musicians can use the app, now
+  on Google Play). `assets/public/tracks.json` has the setlist `zelia169` and `noShaders: ["ZE"]` (shaders by other authors, not
+  used by the app: not published), `artists.json` a Zelia169 entry (name + Facebook link; no bio or logo yet). 12 songs have a tab
+  and a patch (bass only); brucez, gotsoul, untitledtitled, clearer only a title until their tabs are made. The songs come from the
+  online library, not from the APK: after a new tab, `node live/build-public-library.mjs` then `node live/sync-assets.mjs --only
+  tracks --apply` is enough, no new Play release. `pnpm sync-core` (scales, tabFold), stand-ins for `.srvcc`, `dlProgram`,
+  `swapSounds`. New tests: `zelia.test.ts`, and every public patch plays notes (`hardwarepatch.test.ts`); 136/136, 3 minutes (all
+  the hardware patches really evaluate now). Seen in headless Chrome at phone size, not on a phone. Debug APK and signed AAB
+  (versionCode 6122701) built. Library published the same day on the user's OK (public: they were told anyone can see it).

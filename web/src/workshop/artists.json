@@ -147,6 +147,28 @@
         }
       ],
       "logo": "artists/reymenta.png"
+    },
+    {
+      "id": "zelia169",
+      "name": "Zelia169",
+      "projects": [
+        "ZE"
+      ],
+      "tagline": {
+        "fr": "",
+        "en": ""
+      },
+      "bio": {
+        "fr": "",
+        "en": ""
+      },
+      "members": [],
+      "links": [
+        {
+          "platform": "facebook",
+          "url": "https://www.facebook.com/zelia169music"
+        }
+      ]
     }
   ],
   "about": {

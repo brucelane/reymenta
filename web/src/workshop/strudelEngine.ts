@@ -217,10 +217,12 @@ function withMix(code: string): string {
 g.an1xVoice = async () => undefined;
 g.sh4dVoice = async () => undefined;
 g.sh4dKit = async () => undefined;
+g.dlProgram = async () => undefined;
+g.swapSounds = async () => undefined;
 g.an1xVoiceForget = () => undefined;
 g.sh4dVoiceForget = () => undefined;
 g.trackSamples = async () => undefined;
-for (const m of ['srvmidi', 'vis', 'sh4ddrums']) {
+for (const m of ['srvmidi', 'srvcc', 'vis', 'sh4ddrums']) {
   if (!(m in Pattern.prototype)) Pattern.prototype[m] = function (this: unknown) { return this; };
 }
 
