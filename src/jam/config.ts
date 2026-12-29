@@ -39,6 +39,8 @@ export interface JamConfig {
   quantize: number;
   root: number;
   mode: string;
+  /** follow Ableton Live's scale (its Scale, through TSWebsocketServer's LiveOSCQuery client; 2026-12-29) */
+  liveScale?: boolean;
   clipChannel: number;
   tracks: JamTrack[];
 }
@@ -101,7 +103,7 @@ export function validateJam(raw: unknown): JamConfig | string {
   return {
     title: text(raw.title, 60, 'Jam'), port: raw.port.trim().slice(0, 100), bpm: numIn(raw.bpm, 20, 300, 120),
     quantize: [0, 0.125, 0.25, 0.5, 1].includes(raw.quantize as number) ? (raw.quantize as number) : 0.25,
-    root, mode, clipChannel, tracks,
+    root, mode, liveScale: raw.liveScale === true, clipChannel, tracks,
   };
 }
 

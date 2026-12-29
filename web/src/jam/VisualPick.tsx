@@ -10,13 +10,13 @@ const TEXTS = {
 };
 
 /** The own animations (protocol ANIMS, 2026-12-13): each person picks theirs, drawn at their point on the projector
- *  (audience-scenes.glsl scene 8 "Chacun"). 0 = none. */
+ *  (audience-scenes.glsl scene 8 "Chacun", audience-dark.glsl). 0 = none. 4..7 since 2026-12-29. */
 export const ANIM_NAMES = {
-  fr: ['Aucune', '👁 Œil', '⚪ Point', '✳ Kaléido'],
-  en: ['None', '👁 Eye', '⚪ Dot', '✳ Kaleido'],
+  fr: ['Aucune', '👁 Œil', '⚪ Point', '✳ Kaléido', '◎ Vague', '✸ Éclat', '🌀 Spirale', '▦ Glitch'],
+  en: ['None', '👁 Eye', '⚪ Dot', '✳ Kaleido', '◎ Wave', '✸ Burst', '🌀 Spiral', '▦ Glitch'],
 };
 /** the preview drawn on the phone for an own animation (ScenePreview's names) */
-export const ANIM_PREVIEW = ['', 'Yeux', 'Point', 'Kaleidoscope'];
+export const ANIM_PREVIEW = ['', 'Yeux', 'Point', 'Kaleidoscope', 'Vague', 'Artifice', 'Spirale', 'Glitch'];
 
 export function AnimPick({ lang, mine, onPick }: { lang: Lang; mine: number; onPick: (k: number) => void }) {
   const names = ANIM_NAMES[lang];
@@ -124,6 +124,29 @@ export function ScenePreview({ name, x, y, hue }: { name: string; x: number; y: 
       </svg>
     );
   }
+  if (/spiral/.test(n)) {
+    // an arm of dashes turning, wound tighter by the finger's x
+    const turns = 2 + x * 1.5, pts = Array.from({ length: 72 }, (_, i) => {
+      const f = i / 71, a = f * turns * Math.PI * 2, r = 3 + f * 37;
+      return [50 + Math.cos(a) * r, 50 + Math.sin(a) * r];
+    });
+    return (
+      <svg className="scene-preview" viewBox="0 0 100 100" aria-hidden="true">
+        {pts.slice(1).map(([a, b], i) => i % 2 ? null :
+          <line key={i} x1={pts[i][0]} y1={pts[i][1]} x2={a} y2={b} stroke={color} strokeWidth="2.2" strokeLinecap="round" />)}
+      </svg>
+    );
+  }
+  if (/glitch/.test(n)) {
+    // a block of bars shifted sideways, around the finger
+    const bars = [-12, 9, -4, 14, -9, 5, -15, 2];
+    return (
+      <svg className="scene-preview" viewBox="0 0 100 100" aria-hidden="true">
+        {bars.map((dx, i) => <rect key={i} x={sx - 14 + dx * (0.4 + y)} y={sy - 16 + i * 4} width={18 + (i * 7) % 11} height="3"
+          fill={i % 3 ? color : '#f4f1ea'} fillOpacity={i % 3 ? 0.85 : 0.6} />)}
+      </svg>
+    );
+  }
   if (/fil|string/.test(n)) {
     // a string from the finger to the centre
     const mx = (sx + 50) / 2 + (sy - 50) * 0.15, my = (sy + 50) / 2 - (sx - 50) * 0.15;
@@ -139,4 +162,4 @@ export function ScenePreview({ name, x, y, hue }: { name: string; x: number; y: 
 }
 
 /** True when the scene draws its own preview (the pad's dot is then hidden). */
-export const hasScenePreview = (name: string) => /yeux|eye|constell|vague|wave|auror|artifice|firework|kal[eé]ido|fil|string/i.test(name);
+export const hasScenePreview = (name: string) => /yeux|eye|constell|vague|wave|auror|artifice|firework|kal[eé]ido|spiral|glitch|fil|string/i.test(name);

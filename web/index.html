@@ -11,6 +11,18 @@
     <link rel="manifest" href="./manifest.webmanifest" />
   </head>
   <body>
+    <!-- the dark theme's duotone avatars (2026-12-29, web/src/theme-dark.css): the drawing's lightness mapped
+         black -> blood red -> pale bone, its alpha kept -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <filter id="duotone-dark" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="0.30 0.59 0.11 0 0  0.30 0.59 0.11 0 0  0.30 0.59 0.11 0 0  0 0 0 1 0" />
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0.02 0.55 0.85 0.96" />
+          <feFuncG type="table" tableValues="0.01 0.04 0.18 0.90" />
+          <feFuncB type="table" tableValues="0.02 0.05 0.10 0.82" />
+        </feComponentTransfer>
+      </filter>
+    </svg>
     <div id="root"></div>
     <script type="module" src="./src/main.tsx"></script>
   </body>

@@ -255,8 +255,9 @@ export function overrideOctave(o: NoteOverride | undefined, shift = 0, legacyBas
   return (o.base ?? legacyBase) + (o.octave ?? 0) - shift;
 }
 
-/** Position cost of a fret (2026-12-06, the user: "I usually play frets 0 to 5, sometimes up to 9"). */
-const fretCost = (f: number) => 0.15 * f + (f > 5 ? 1.5 * (f - 5) : 0) + (f > 9 ? 4 * (f - 9) : 0);
+/** Position cost of a fret (2026-12-06, the user: "I usually play frets 0 to 5, sometimes up to 9"; 2026-12-28:
+ * "extend to 8", so frets 0-8 are the comfortable zone, the steep cost from 12). */
+const fretCost = (f: number) => 0.15 * f + (f > 8 ? 1.5 * (f - 8) : 0) + (f > 12 ? 4 * (f - 12) : 0);
 
 const NOTE_NAMES = ["c", "c#", "d", "d#", "e", "f", "f#", "g", "g#", "a", "a#", "b"];
 export const noteName = (key: number) => `${NOTE_NAMES[((key % 12) + 12) % 12]}${Math.floor(key / 12) - 1}`;

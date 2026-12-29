@@ -74,7 +74,7 @@ test('each of the first phones gets its own look in iAud16..31 (finger while tou
   room.receive('b', { t: 'in', to: 1, px: 0.2, py: 0.9 }, 10);
   const v = room.aggregates(20);
   // x carries the phone's own animation since 2026-12-13 (none here): decoded as the shaders do
-  const dec = (x: number) => { const r = Math.round(x * 10000) / 10000; return [Math.floor(r * 4), Math.max(0, Math.round(((r * 4) % 1 - 0.001) / 0.998 * 100) / 100) + 0]; };
+  const dec = (x: number) => { const r = Math.round(x * 10000) / 10000; return [Math.floor(r * ANIMS), Math.max(0, Math.round(((r * ANIMS) % 1 - 0.001) / 0.998 * 100) / 100) + 0]; };
   assert.deepEqual([dec(v[AUD.look]), v[AUD.look + 1]], [[0, 1], 0]);
   assert.deepEqual([dec(v[AUD.look + 2]), v[AUD.look + 3]], [[0, 0.2], 0.9]);
   assert.deepEqual(dec(v[AUD.look + 4]), [0, 0.5], 'nobody in slot 3: straight ahead');
@@ -86,7 +86,8 @@ test('each of the first phones gets its own look in iAud16..31 (finger while tou
   assert.equal(room.setAnim('b', 9), false);
   assert.equal(room.setAnim('nobody', 1), false);
   assert.deepEqual(parsePhoneMessage('{"t":"ja","k":3}'), { t: 'ja', k: 3 });
-  assert.equal(parsePhoneMessage('{"t":"ja","k":4}'), undefined);
+  assert.deepEqual(parsePhoneMessage('{"t":"ja","k":7}'), { t: 'ja', k: 7 });
+  assert.equal(parsePhoneMessage('{"t":"ja","k":8}'), undefined);
 });
 
 test('room: each tap rises as the sender\'s avatar, one lane per avatar in iAud9..15, fading', () => {

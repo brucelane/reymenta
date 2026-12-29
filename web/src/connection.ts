@@ -91,7 +91,7 @@ export let fromShowLink = false;
 export let gateOpensAt = '';
 
 /** Where /api/join lives: the page's own site, in the app the public site (?join= or reymenta:join overrides it). */
-function joinBase(): string {
+export function joinBase(): string {
   let saved = '';
   try { saved = localStorage.getItem('reymenta:join') ?? ''; } catch { /* storage blocked */ }
   const forced = params.get('join') ?? saved;

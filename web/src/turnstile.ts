@@ -18,11 +18,16 @@ let widget: string | undefined;
 let widgetEl: HTMLElement | undefined;
 let waiting: ((token: string) => void) | undefined;
 
-function config(base: string): Promise<string> {
-  siteKey ??= fetch(`${base}/api/config`, { cache: 'no-store' })
+/** The Static Web App's /api/config, fetched once (the Turnstile key, the event: web/src/event.ts) */
+let siteConfigP: Promise<{ turnstile?: string; event?: unknown }> | undefined;
+export function siteConfig(base: string): Promise<{ turnstile?: string; event?: unknown }> {
+  siteConfigP ??= fetch(`${base}/api/config`, { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : {}))
-    .then((c: { turnstile?: string }) => c.turnstile ?? '')
-    .catch(() => '');
+    .catch(() => ({}));
+  return siteConfigP;
+}
+function config(base: string): Promise<string> {
+  siteKey ??= siteConfig(base).then((c) => (typeof c.turnstile === 'string' ? c.turnstile : ''));
   return siteKey;
 }
 

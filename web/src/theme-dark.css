@@ -1,0 +1,31 @@
+/* The dark theme (2026-12-29, Dark Paca: EBM, industrial, dark wave; web/src/event.ts sets data-theme="dark" on <html>
+   while the event says so): black, blood red and steel, a condensed type, square edges, duotone avatars (the SVG filter
+   #duotone-dark in index.html). Only colours and shapes: the layout is the usual one. */
+[data-theme='dark'] {
+  --bg: #000;
+  --text: #d8d2cc;
+  --dim: #7a6f6a;
+  --me: hsl(var(--hue) 85% 48%);
+  font-family: 'Arial Narrow', 'Roboto Condensed', 'Helvetica Neue', system-ui, sans-serif;
+  letter-spacing: 0.02em;
+}
+[data-theme='dark'] button {
+  background: #0d0b0b; border-color: #3a1414; border-radius: 2px; text-transform: uppercase; letter-spacing: 0.08em;
+}
+[data-theme='dark'] button:active { background: #2a0707; }
+[data-theme='dark'] button.on, [data-theme='dark'] button[aria-pressed='true'], [data-theme='dark'] button[aria-selected='true'] {
+  border-color: #b3121b; color: #ff3b30;
+}
+[data-theme='dark'] .shell-top, [data-theme='dark'] .shell-tabs { background: #000; border-color: #3a1414; }
+[data-theme='dark'] .shell-what { text-transform: uppercase; letter-spacing: 0.12em; color: #e0392f; }
+[data-theme='dark'] .jam-visual { border-left: 3px solid #b3121b; }
+[data-theme='dark'] .name { text-transform: uppercase; letter-spacing: 0.1em; }
+[data-theme='dark'] h2, [data-theme='dark'] h3 { text-transform: uppercase; letter-spacing: 0.14em; color: #e0392f; }
+/* the avatars: duotone, a hard red rim instead of the hue's glow */
+[data-theme='dark'] .avatar, [data-theme='dark'] .avatar-send img {
+  filter: url(#duotone-dark) drop-shadow(0 0 4px #b3121b);
+}
+/* the pad and the room's dots: scanlines over black */
+[data-theme='dark'] .pad {
+  background: repeating-linear-gradient(0deg, rgba(179, 18, 27, 0.06) 0 2px, transparent 2px 5px), #050000;
+}

@@ -1,6 +1,6 @@
 {
   "name": "reymenta",
-  "version": "6.12.27.1",
+  "version": "6.12.29.3",
   "private": true,
   "description": "Reymenta: the audience plays along with the AV set from their phones (live.brucelane.fr)",
   "license": "AGPL-3.0-or-later",
@@ -13,6 +13,7 @@
     "bots": "tsx scripts/fake-phones.ts",
     "show-qr": "node scripts/show-qr.mjs",
     "join-qr": "node scripts/join-qr.mjs",
+    "wifi-qr": "node scripts/wifi-qr.mjs",
     "emoji-atlas": "node scripts/emoji-atlas.mjs",
     "build": "tsc --noEmit && vite build",
     "buildandroid": "tsc --noEmit && vite build && npx cap sync android && npx cap open android",

@@ -15,7 +15,7 @@ export const RIFF_LENGTHS = [1, 2, 4, 8, 16];
 /** Keys sounds offered (Strudel's synths and GM soundfonts the engine loads). */
 export const KEYS_SOUNDS = ['triangle', 'square', 'sawtooth', 'gm_epiano1', 'gm_drawbar_organ', 'gm_pad_warm'];
 /** Projects that belong to the artists (the public catalogue): a riff is never saved into them. */
-export const RESERVED_PROJECTS = ['BR', 'RM', 'BA', 'ZE', 'BL', 'SO'];
+export const RESERVED_PROJECTS = ['BR', 'RM', 'BA', 'ZE', 'BL', 'SO', 'DP'];
 export const isReservedProject = (p: string | undefined) => !!p && RESERVED_PROJECTS.includes(p.trim().toUpperCase());
 
 export interface RiffNote {

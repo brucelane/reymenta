@@ -20,8 +20,29 @@ function hash(s: string): number {
   return h >>> 0;
 }
 
-export function nameFor(id: string): { fr: string; en: string; hue: number } {
+// The dark theme (2026-12-29, Dark Paca: EBM, industrial, dark wave): machines and a narrow palette instead of animals
+// and the rainbow. Same rule: nobody types a name.
+const MACHINES: Array<[fr: string, en: string, feminine: boolean]> = [
+  ['Piston', 'piston', false], ['Turbine', 'turbine', true], ['Relais', 'relay', false], ['Engrenage', 'gear', false],
+  ['Presse', 'press', true], ['Dynamo', 'dynamo', true], ['Pylône', 'pylon', false], ['Valve', 'valve', true],
+  ['Rotor', 'rotor', false], ['Enclume', 'anvil', true], ['Câble', 'cable', false], ['Forge', 'forge', true],
+  ['Transistor', 'transistor', false], ['Sirène', 'siren', true], ['Moteur', 'engine', false], ['Bobine', 'coil', true],
+];
+const DARK_COLOURS: Array<[frM: string, frF: string, en: string, hue: number]> = [
+  ['rouillé', 'rouillée', 'Rusty', 18], ['noir', 'noire', 'Black', 0], ['froid', 'froide', 'Cold', 200],
+  ['acide', 'acide', 'Acid', 90], ['sanglant', 'sanglante', 'Bloody', 350], ['chromé', 'chromée', 'Chrome', 215],
+  ['brûlant', 'brûlante', 'Burning', 32], ['blindé', 'blindée', 'Armoured', 0],
+];
+/** The dark theme's hues: a phone's own hue is kept only when it's one of them */
+export const DARK_HUES = [0, 18, 32, 90, 200, 215, 350];
+
+export function nameFor(id: string, theme: 'default' | 'dark' = 'default'): { fr: string; en: string; hue: number } {
   const h = hash(id);
+  if (theme === 'dark') {
+    const [frA, enA, fem] = MACHINES[h % MACHINES.length];
+    const [frM, frF, enC, hue] = DARK_COLOURS[Math.floor(h / MACHINES.length) % DARK_COLOURS.length];
+    return { fr: `${frA} ${fem ? frF : frM}`, en: `${enC} ${enA}`, hue };
+  }
   const [frA, enA, fem] = ANIMALS[h % ANIMALS.length];
   const [frM, frF, enC, hue] = COLOURS[Math.floor(h / ANIMALS.length) % COLOURS.length];
   return { fr: `${frA} ${fem ? frF : frM}`, en: `${enC} ${enA}`, hue };

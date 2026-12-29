@@ -4,7 +4,7 @@
 
 import { layout, type Place } from './layout';
 import { avatarFor } from './avatars';
-import { nameFor } from './names';
+import { DARK_HUES, nameFor } from './names';
 import { ANIMS, EMOJIS, MAX_PLACES, type PhoneMessage, type ServerMessage } from './protocol';
 
 /** Cinder uniform index of iAud0. */
@@ -29,7 +29,8 @@ export const AUD = {
   look: 16,      // 16..31: the first PER_PHONE_LOOK phones' own look, x then y (2026-11-16): finger while touching,
                  // else tilt; 0.5 = straight ahead. Slot order = join order = the eyes' order in the shaders.
                  // Since 2026-12-13 the x value also carries the phone's own animation (lookValue): (anim + 0.001 +
-                 // x * 0.998) / ANIMS; shaders: anim = floor(v * 4), x = (fract(v * 4) - 0.001) / 0.998.
+                 // x * 0.998) / ANIMS; shaders: anim = floor(v * 8), x = (fract(v * 8) - 0.001) / 0.998
+                 // (ANIMS was 4 until 2026-12-29: the shaders must use the same count).
 } as const;
 
 /** How many phones get their own look in iAud16..31 (2 values each). */
@@ -61,7 +62,8 @@ export interface Participant {
   lastSeen: number;
   lastEmoji: number;
   tx: number; ty: number; sh: number; to: 0 | 1; px: number; py: number;
-  /** its own animation on the projector (protocol ANIMS: 0 none, 1 eye, 2 dot, 3 kaleidoscope) */
+  /** its own animation on the projector (protocol ANIMS: 0 none, 1 eye, 2 dot, 3 kaleidoscope, 4 wave,
+   *  5 burst, 6 spiral, 7 glitch) */
   anim: number;
 }
 
@@ -132,14 +134,21 @@ export class Room {
     return [];
   }
 
+  /** the event's theme (event.ts): names and hues of the phones that join from now on */
+  theme: 'default' | 'dark' = 'default';
+  private hueFor(asked: number | undefined, own: number): number {
+    if (asked === undefined) return own;
+    return this.theme === 'dark' && !DARK_HUES.includes(asked) ? own : asked;
+  }
+
   private join(id: string, lang: 'fr' | 'en', hue: number | undefined, now: number): Outgoing[] {
     let p = this.people.find((q) => q.id === id);
     let layoutChanged = false;
     if (!p) {
       if (this.people.length >= MAX_PLACES) return [{ id, msg: { t: 'full' } }];
-      const n = nameFor(id);
+      const n = nameFor(id, this.theme);
       p = {
-        id, lang, name: { fr: n.fr, en: n.en }, hue: hue ?? n.hue,
+        id, lang, name: { fr: n.fr, en: n.en }, hue: this.hueFor(hue, n.hue),
         avatar: avatarFor(id, new Set(this.people.map((q) => q.avatar))), joined: now, lastSeen: now, lastEmoji: 0,
         tx: 0, ty: 0, sh: 0, to: 0, px: 0.5, py: 0.5, anim: 0,
       };
@@ -148,7 +157,7 @@ export class Room {
     } else {
       p.lang = lang;
       p.lastSeen = now;
-      if (hue !== undefined) p.hue = hue;
+      if (hue !== undefined) p.hue = this.hueFor(hue, p.hue);
     }
     const slot = this.people.indexOf(p);
     const place = this.places()[slot];

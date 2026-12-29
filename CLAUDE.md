@@ -810,3 +810,42 @@ track's Code tab (role `keys` in localStorage), lpf(700) live-coded to 1400 as b
   `swapSounds`. New tests: `zelia.test.ts`, and every public patch plays notes (`hardwarepatch.test.ts`); 136/136, 3 minutes (all
   the hardware patches really evaluate now). Seen in headless Chrome at phone size, not on a phone. Debug APK and signed AAB
   (versionCode 6122701) built. Library published the same day on the user's OK (public: they were told anyone can see it).
+- 2026-12-29 (6.12.29.1, on the Dell): **Ableton Live's set from TSWebsocketServer** (its LiveOSCQuery client, 6.12.29.1:
+  `{"event":"live","from":"liveoscquery",connected,tempo,playing,root,scale,scaleIntervals,tracks,scenes}`).
+  `src/server/liveSet.ts`: `parseLiveSet` (validated), `modeForIntervals` (Live's scale steps -> a Jam mode, exact match),
+  `jamScaleFromLive`. `main.ts` keeps the last one (`/status` `live`: tempo, scale, track/scene counts, `jamFollows`); with
+  **`"liveScale": true` in jam.json** (off by default) the Jam follows Live's scale (`jam.setScale`, held notes end, the phones
+  get the new pads); a Live scale with no Jam mode is logged once and the Jam keeps its own. Tests `test/liveset.test.ts` (3).
+  Not tried with Live.
+- 2026-12-29 (6.12.29.2, on the Dell): **events: a visuals-only night with a dark look** (Dark Paca, 9 January 2027: DJs play
+  EBM / industrial / dark wave, the audience plays only the visuals; 22 January is music + visuals again). The app isn't
+  changed per event: the audience server tells the phones.
+  - `assets/events/<name>.json` (`darkpaca`: `mode` visuals, `theme` dark; `fraug`: full, default), `src/room/event.ts`.
+    The audience server reads `EVENT` (env / .env; `Start-Show.ps1 -Audience -Event darkpaca` -> `Start-Dev.ps1 -Event`), sends
+    `{t:"event",mode,theme,title}` with every welcome, `POST /admin/event/<name>|none` switches it live (localhost + X-Token),
+    `/status` has `event`. Before joining, `/api/config` gives the same from `SHOW_MODE` / `SHOW_THEME` / `SHOW_TITLE`, only from
+    12 h before `SHOW_OPEN_FROM` to `SHOW_OPEN_UNTIL` (or `SHOW_FORCE=open`): `live/Show-Access.ps1 plan ... -Event darkpaca`
+    sets them, a plan without `-Event` removes them. The page never saves it (`web/src/event.ts`; the server's wins).
+  - **visuals**: no instrument buttons, no Hydra, no ▶ / tempo in the top bar; bottom tabs Room / About / Data only; the room
+    lists only My animation / My avatar (`App.tsx`); the bass sound settings hidden. Only the UI: the code is all there.
+  - **dark**: names from machines ("Piston rouillé / Rusty piston", `names.ts` `nameFor(id, 'dark')`) and a narrow palette
+    (`DARK_HUES`: a hue the phone asks for outside it is refused, `Room.theme`); `web/src/theme-dark.css` (black, blood red,
+    condensed uppercase, square buttons, scanlines on the pad) on `<html data-theme="dark">`; the avatars through the SVG
+    filter `#duotone-dark` (`web/index.html`: lightness -> black / blood red / bone). Projector: `tools/avatars-duotone.py`
+    makes `assets/images/avatar-atlas-dark.png` with the same table; `assets/glsl/audiencetest/audience-dark.glsl` (each of
+    the first 8 phones' mark where it points: reticle / pulsing block / gear for eye / dot / kaleidoscope, a cross with none;
+    the avatars rising with a glitch; red scanlines with the taps, a sweep with the shakes; the kick pulses the marks) is
+    `fbo8.json` of the ten dp folders (also written by `scripts/dark-paca.mjs`), `mix.json` iWeight8 = 1 (Cinder's mixette
+    adds the layers, and this one is black when nobody plays).
+  - `pnpm wifi-qr` (`scripts/wifi-qr.mjs`): a venue without Wi-Fi: the A22's hotspot QR (asks its password, or
+    `WIFI_PASSWORD`) next to the page's, `assets/images/reymenta-qr-wifi.png` (git-ignored), shown by the dp setlist's first
+    folder `dpqr`.
+  - Tests `test/event.test.ts` (3); tsc, vite build; `audience-dark.glsl` compiles in WebGL2 (`pnpm glsl-check`). Not seen on a
+    phone, in a browser or in Cinder. **The Android app needs a new build (Acer) to know `{t:"event"}`**; an older app ignores
+    it and shows everything.
+  - **8 own animations** (was 4; the user, keeping the blue dark hues): 4 wave, 5 burst, 6 spiral, 7 glitch. `ANIMS` = 8,
+    so `lookValue` packs (anim + 0.001 + x * 0.998) / 8 and **every shader decoding it uses 8** (`audience-dark.glsl`,
+    `audience-scenes.glsl`, `audience_eyes.glsl`; 4-decimal rounding still safe: room.test.ts checks every kind).
+    Dark: sonar squares, shrapnel, an arm of dashes, torn bars; scene 8 "Chacun": rings, a spark burst, a palette spiral,
+    RGB-split bars. Phone: `ANIM_NAMES`/`ANIM_PREVIEW` + SVG previews for spiral and glitch (wave and burst reuse the
+    scene ones). Rendered in headless Chrome (WebGL2), not seen in Cinder; an older Android app offers only the first 4.

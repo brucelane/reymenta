@@ -10,6 +10,7 @@ import { CircleHelp, Disc3, Download, Drum, Eye, Guitar, Music, Piano, Settings,
 import type { Lang } from '../i18n';
 import { songDraft, subscribeSong, updateSong } from './songStore';
 import { engineReady, playSong, stopAll } from './transport';
+import { useEvent } from '../event';
 import { ROLES, VISUALS, currentRole, currentVisual, pickRole, pickVisual, subscribeRole, subscribeVisual, type Role, type VisualRole } from './role';
 import { currentItem, subscribeCurrent } from './current';
 import './shell.css';
@@ -23,6 +24,8 @@ const BassSoundRow = lazy(() => import('../workshop/BassSoundRow'));
 export type ShellTab = 'room' | 'song' | 'tracks' | 'grooves' | 'about' | 'data' | 'hydra';
 export const SHELL_TABS: ShellTab[] = ['room', 'song', 'tracks', 'grooves', 'about', 'data', 'hydra'];
 const BOTTOM_TABS: ShellTab[] = ['room', 'song', 'tracks', 'grooves', 'about', 'data'];
+/** hidden at a visuals-only event (2026-12-29) */
+const MUSIC_TABS: ShellTab[] = ['song', 'tracks', 'grooves', 'hydra'];
 const TAB_KEY = 'reymenta:tab';
 export function initialTab(fromShow: boolean): ShellTab {
   if (fromShow) return 'room';
@@ -79,6 +82,11 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
     return () => { off(); unsub(); };
   }, []);
   const [sheet, setSheet] = useState(false);
+  // a visuals-only event (web/src/event.ts): DJs play, so no instruments, no music tabs, no Hydra, no ▶
+  const ev = useEvent();
+  const visualsOnly = ev.mode === 'visuals';
+  const bottomTabs = visualsOnly ? BOTTOM_TABS.filter((id) => !MUSIC_TABS.includes(id)) : BOTTOM_TABS;
+  useEffect(() => { if (visualsOnly && MUSIC_TABS.includes(tab)) setTab('room'); }, [visualsOnly, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [role, setRoleState] = useState(currentRole);
   useEffect(() => subscribeRole(setRoleState), []);
   const [visual, setVisualState] = useState(currentVisual);
@@ -91,7 +99,7 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
   const playing = engine.playing || otherPlaying;
   // the tempo is the song draft's: shown while it is what ▶ plays
   const songCurrent = !cur?.play;
-  const title = tab === 'room' && roomTitle ? roomTitle
+  const title = visualsOnly && ev.title ? ev.title.replace(/\s*\(.*$/, '') : tab === 'room' && roomTitle ? roomTitle
     : engine.playing && cur?.owner && engine.owner !== cur.owner ? `♪ ${engine.owner}`
     : cur?.title || (song ? song.title || t.untitled : t.noSong);
   const canPlay = !!cur?.play || !!song;
@@ -102,7 +110,7 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
     <div className="shell">
       <header className="shell-top">
         <span className="shell-roles" role="group">
-          {ROLES.map((r) => {
+          {!visualsOnly && ROLES.map((r) => {
             const Icon = ROLE_ICONS[r];
             return (
               <button key={r} className={role === r && !visualOn ? 'on' : ''} aria-pressed={role === r && !visualOn} title={t.roles[r]} aria-label={t.roles[r]}
@@ -113,8 +121,8 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
                 }}><Icon aria-hidden /></button>
             );
           })}
-          <span className="shell-sep" aria-hidden />
-          {VISUALS.map((v) => {
+          {!visualsOnly && <span className="shell-sep" aria-hidden />}
+          {VISUALS.filter((v) => !visualsOnly || v !== 'hydra').map((v) => {
             const Icon = VISUAL_ICONS[v];
             return (
               <button key={v} className={visualOn === v ? 'on' : ''} aria-pressed={visualOn === v} title={t.visuals[v]} aria-label={t.visuals[v]}
@@ -128,15 +136,15 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
           })}
         </span>
         {/* never greyed out: with nothing to play yet it opens the Song tab, where a song starts (2026-12-13) */}
-        <button className={`shell-play${playing ? ' on' : ''}`} title={playing ? t.stop : canPlay ? t.play : t.noSong}
+        {!visualsOnly && <button className={`shell-play${playing ? ' on' : ''}`} title={playing ? t.stop : canPlay ? t.play : t.noSong}
           aria-label={playing ? t.stop : t.play}
           onClick={() => {
             if (playing) stopAll();
             else if (!canPlay) setTab('song');
             else void (cur?.play ? cur.play() : playSong()).catch(() => undefined);
-          }}>{playing ? '■' : '▶'}</button>
+          }}>{playing ? '■' : '▶'}</button>}
         <span className="shell-what" title={title}>{title}</span>
-        {song && songCurrent && tab !== 'room' && (
+        {!visualsOnly && song && songCurrent && tab !== 'room' && (
           <span className="shell-bpm">
             <button aria-label="−" onClick={() => setBpm(bpm - 1)}>−</button>
             <input type="number" inputMode="numeric" min={40} max={240} value={bpm} aria-label={t.bpm}
@@ -153,7 +161,7 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
       </div>
 
       <nav className="shell-tabs" role="tablist">
-        {BOTTOM_TABS.map((id) => {
+        {bottomTabs.map((id) => {
           const Icon = ICONS[id];
           return (
             <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
@@ -172,8 +180,8 @@ export function Shell({ lang, setLang, tab, setTab, playing: otherPlaying, room,
               <button className={lang === 'fr' ? 'on' : ''} onClick={() => setLang('fr')}>FR</button>
               <button className={lang === 'en' ? 'on' : ''} onClick={() => setLang('en')}>EN</button>
             </div>
-            <h3>{t.bass}</h3>
-            <Suspense fallback={<p className="small">…</p>}><BassSoundRow lang={lang} /></Suspense>
+            {!visualsOnly && <><h3>{t.bass}</h3>
+            <Suspense fallback={<p className="small">…</p>}><BassSoundRow lang={lang} /></Suspense></>}
             {roomInfo && (
               <>
                 <h3>{t.room}</h3>

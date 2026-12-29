@@ -3,7 +3,8 @@ import { EMOJIS, MAX_RIFF_NOTES, type JamBeatMsg, type JamStateMsg, type JamVisu
 import { avatarFile } from '../../src/room/avatars';
 import { TabView, type ClockAt } from './TabView';
 import { Showcase } from './Showcase';
-import { connect, fromShowLink, gateOpensAt, isNativeApp, phoneId, savedServer, saveServer, saveShowCode, showCode, type Connection, type Status } from './connection';
+import { loadEventConfig, receiveEvent, useEvent } from './event';
+import { connect, joinBase, fromShowLink, gateOpensAt, isNativeApp, phoneId, savedServer, saveServer, saveShowCode, showCode, type Connection, type Status } from './connection';
 import { discoverServer, probe } from './discovery';
 import { ANIM_PREVIEW, AnimPick, ScenePreview, hasScenePreview } from './jam/VisualPick';
 import { initialLang, saveLang, texts, type Lang } from './i18n';
@@ -154,6 +155,9 @@ export function App() {
   // which room Join opens (see initialRoomKind)
   const [roomKind, setRoomKind] = useState<RoomKind | undefined>(initialRoomKind);
   useEffect(() => { if (!roomKind) void askRoomKind().then(setRoomKind); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // the event (web/src/event.ts): a visuals-only night shows only the visual roles; the dark look
+  const ev = useEvent();
+  useEffect(() => loadEventConfig(joinBase()), []);
   // the online Jam (2026-11-26): from home, players' browsers play together (jam/online); ?jam=online opens it
   const [online, setOnlineState] = useState(() => new URLSearchParams(location.search).get('jam') === 'online');
   const setOnline = (on: boolean) => {
@@ -232,6 +236,8 @@ export function App() {
           setFull(true);
         } else if (msg.t === 'emojis') {
           setEmojis(msg.on);
+        } else if (msg.t === 'event') {
+          receiveEvent(msg);
         } else if (msg.t === 'hastab') {
           setHasTab(msg.on);
         } else if (msg.t === 'tab') {
@@ -322,15 +328,15 @@ export function App() {
           </label>
         )}
         <button className="big" disabled={!roomKind} onClick={() => { if (roomKind === 'online') setOnline(true); else void join(); }}>
-          {t.join}<small className="join-sub">{roomKind === 'online' ? t.joinOnline : t.joinSite}</small>
+          {t.join}<small className="join-sub">{ev.mode === 'visuals' ? t.joinVisuals : roomKind === 'online' ? t.joinOnline : t.joinSite}</small>
         </button>
-        <button className="workshop-btn" onClick={() => setShellTab('song')}>{t.workshop}</button>
+        {ev.mode !== 'visuals' && <button className="workshop-btn" onClick={() => setShellTab('song')}>{t.workshop}</button>}
         <p className="small">{t.privacy}</p>
       </main>
     );
   }
 
-  const hue = me?.hue ?? 220;
+  const hue = me?.hue ?? (ev.theme === 'dark' ? 0 : 220);
   const m = motion.current;
   const roles: JamRole[] = [
     { id: 'anim', icon: '✨', name: t.visPad, sub: t.visPadSub },
@@ -375,6 +381,13 @@ export function App() {
     if (hasTab || tabOpen) out.push({ id: 'song', label: t.songTab, node: <SongTab open={setTabView}><TabView tab={tab} clock={clock} texts={t} /></SongTab> });
     return out;
   };
+  const onRole = (id: string) => {
+    // a visual role: no instrument (its notes and knobs released by the server)
+    if (jamTrackRef.current >= 0) { jamTrackRef.current = -1; conn.current?.send({ t: 'jt', k: -1 }); }
+    setPickOnMount(false);
+    setJamVisual(id as VisualRole);
+    setVisual(id as VisualRole);
+  };
   if (joined) roomNode = (
     <main className="play" style={{ ['--hue' as string]: hue }}>
       <header>
@@ -402,7 +415,22 @@ export function App() {
       {!sensors && jamVisual === 'anim' && <p className="warn">{window.isSecureContext ? t.sensorsOff : t.sensorsHttp}</p>}
       {debugSensors && <p className="small">sensor {m.src ?? '?'} · tilt {m.tx.toFixed(2)} {m.ty.toFixed(2)} · shake {m.sh.toFixed(2)}</p>}
       {me && <Suspense fallback={null}><VisBackground shader={visShader} clock={clock} beat={jamBeat} hue={hue} /></Suspense>}
-      {me && !jamVisual && (
+      {me && !jamVisual && ev.mode === 'visuals' && (
+        // a visuals-only night (DJs play): the visual roles alone, no instrument list
+        <section className="jam">
+          {ev.title && <h2>{ev.title.replace(/\s*\(.*$/, '')}</h2>}
+          <div className="jam-tracks">
+            {roles.map((r) => (
+              <button key={r.id} className="jam-visual" onClick={() => onRole(r.id)}>
+                <b>{r.icon} {r.name}</b>
+                <span className="jam-dim">{r.sub}</span>
+              </button>
+            ))}
+          </div>
+          {!jamState?.sh && <p className="jam-dim">{t.showOff}</p>}
+        </section>
+      )}
+      {me && !jamVisual && ev.mode !== 'visuals' && (
         <Suspense fallback={<p className="small">…</p>}>
           <JamView key={pickOnMount ? 'pick' : 'list'} pickOnMount={pickOnMount} lang={lang} state={jamState} beat={jamBeat} roles={jamState?.sh ? roles : []} rolesNote={t.showOff} tabs={instrumentTabs} local={local} onSong={() => setShellTab('song')} send={(msg) => {
             const m = msg as PhoneMessage;
@@ -415,13 +443,7 @@ export function App() {
             // without Live, the pads, knobs and X-Y pad play here
             if (local && jamState && localRef.current && (m.t === 'jn' || m.t === 'jk' || m.t === 'jx')) { localRef.current.handle(jamState, jamState.mine, m); return; }
             conn.current?.send(m);
-          }} onRole={(id) => {
-            // a visual role: no instrument (its notes and knobs released by the server)
-            if (jamTrackRef.current >= 0) { jamTrackRef.current = -1; conn.current?.send({ t: 'jt', k: -1 }); }
-            setPickOnMount(false);
-            setJamVisual(id as VisualRole);
-            setVisual(id as VisualRole);
-          }} />
+          }} onRole={onRole} />
         </Suspense>
       )}
       {me && jamVisual && (

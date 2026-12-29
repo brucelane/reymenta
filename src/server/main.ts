@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { parsePhoneMessage } from '../room/protocol';
 import { IAUD0, Room, type Outgoing } from '../room/room';
+import { DEFAULT_EVENT, type EventProfile, validateEvent } from '../room/event';
 import { connectCinder } from './cinder';
 import { connectCloud } from './cloud';
 import { validateJam, rootOf } from '../jam/config';
@@ -26,6 +27,7 @@ import { Jam } from '../jam/jam';
 import { VisualVote, parseVisuals } from '../jam/visualVote';
 import { startLink, type LinkPoller } from './link';
 import { LiveClock, parseLiveClock } from './liveClock';
+import { type LiveSetMsg, jamScaleFromLive, modeForIntervals, parseLiveSet } from './liveSet';
 import { TabFollow } from './tabFollow';
 import { phoneShader } from './phoneShader';
 import { defaultLibraryDir, handleLibrary } from './library';
@@ -49,6 +51,20 @@ function tswsToken(): string {
 
 const log = (s: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${s}`);
 const room = new Room();
+// the event (src/room/event.ts): assets/events/<EVENT>.json, sent with every welcome; POST /admin/event/<name> changes it
+let event: EventProfile = DEFAULT_EVENT;
+function loadEvent(name: string): EventProfile | undefined {
+  if (!name) return DEFAULT_EVENT;
+  if (!/^[a-z0-9-]{1,40}$/.test(name)) return undefined;
+  try { return validateEvent(name, JSON.parse(readFileSync(join(here, '..', '..', '..', 'assets', 'events', `${name}.json`), 'utf8'))); }
+  catch { return undefined; }
+}
+const eventMsg = () => ({ t: 'event' as const, mode: event.mode, theme: event.theme, title: event.title });
+function setEvent(e: EventProfile) {
+  event = e;
+  room.theme = e.theme;
+  log(`event: ${e.name || '(none)'} (${e.mode}, ${e.theme})`);
+}
 if (process.env.MODE) room.mode = process.env.MODE;
 const cinder = connectCinder(TSWS_URL, tswsToken(), log, (folder) => onCinderFolder(folder), (raw) => onRelayed(raw));
 const sockets = new Map<string, WebSocket>(); // phone id -> its socket (LAN phones)
@@ -62,6 +78,10 @@ try {
   }
 } catch { /* no .env */ }
 const setting = (k: string) => process.env[k] ?? dotenv[k] ?? '';
+{
+  const e = loadEvent(setting('EVENT'));
+  if (e) setEvent(e); else log(`event "${setting('EVENT')}": no such file in assets/events, the room is the usual one`);
+}
 
 // cloud phones: their user id is their phone id (set by /api/join in the token), so a phone can't speak for another
 const cloudPhones = new Set<string>();
@@ -109,6 +129,7 @@ function deliver(out: Outgoing[]) {
     if (msg.t === 'welcome') {
       send({ t: 'emojis', on: emojisOn() }); // a phone that joins learns the row's state
       send({ t: 'hastab', on: hasTab }); // and whether the playing track has a bass tab
+      send(eventMsg()); // and the event: visuals only, the dark look
     }
   }
 }
@@ -340,7 +361,25 @@ setInterval(() => {
   if (moved.length && cinder.connected) cinder.sendUniforms(moved.map((m) => ({ name: m.index, value: m.value })));
 }, 100);
 
+// Ableton Live's set (liveSet.ts): kept for /status; the Jam follows its scale when the jam file has "liveScale": true
+let liveSet: LiveSetMsg | undefined;
+let liveScaleWarned = '';
+function onLiveSet(live: LiveSetMsg) {
+  liveSet = live;
+  if (!jam?.cfg.liveScale || !live.connected) return;
+  const next = jamScaleFromLive(live, jam.cfg);
+  if (next && jam.setScale(next.root, next.mode)) {
+    jamDirty = true;
+    log(`jam: Live's scale -> ${next.root} ${next.mode}`);
+  } else if (live.scale && live.root !== null && !modeForIntervals(live.scaleIntervals) && liveScaleWarned !== live.scale) {
+    liveScaleWarned = live.scale;
+    log(`jam: Live's scale "${live.scale}" isn't one of the Jam's modes: the Jam keeps its own`);
+  }
+}
+
 function onRelayed(raw: string) {
+  const live = parseLiveSet(raw);
+  if (live) { onLiveSet(live); return; }
   const clock = parseLiveClock(raw);
   if (clock) {
     liveClock.receive(clock);
@@ -398,6 +437,18 @@ const http = createServer((req, res) => {
   if (handleJamJoin(req, res, setting('PUBSUB_CONNECTION_STRING'))) return;
   // admin (Show-Access.ps1): this PC only, with TSWebsocketServer's token when it has one
   const emojiCmd = /^\/admin\/emojis\/(on|off|auto)$/.exec(req.url ?? '');
+  const eventCmd = /^\/admin\/event\/([a-z0-9-]{1,40}|none)$/.exec(req.url ?? '');
+  if (eventCmd) {
+    if (req.method !== 'POST' || !isLocal(req.socket.remoteAddress) || (ADMIN_TOKEN && req.headers['x-token'] !== ADMIN_TOKEN)) { res.writeHead(403).end(); return; }
+    const e = loadEvent(eventCmd[1] === 'none' ? '' : eventCmd[1]);
+    if (!e) { res.writeHead(404, { 'content-type': 'application/json' }).end(JSON.stringify({ error: 'no such event in assets/events' })); return; }
+    setEvent(e);
+    const msg = eventMsg();
+    for (const ws of sockets.values()) if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
+    cloud?.broadcast(msg);
+    res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(event));
+    return;
+  }
   // the Jam (2026-11-20): on | off | reload | clip/<track>/<clip>/on|off | scale/<root>/<mode>
   const jamCmd = /^\/admin\/jam\/(on|off|reload|clip\/(\d+)\/(\d+)\/(on|off)|scale\/([A-Ga-g][#b]?)\/(\w+))$/.exec(req.url ?? '');
   if (jamCmd) {
@@ -447,10 +498,11 @@ const http = createServer((req, res) => {
   if (req.url === '/status') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({
-      open: showOpen, emojis: { on: emojisOn(), mode: emojiMode, track: cinderFolderName, trackOpens: trackEmojis }, count: room.count, mode: room.mode, cinder: cinder.connected, cloud: cloud ? cloud.link.connected : 'off',
+      open: showOpen, event, emojis: { on: emojisOn(), mode: emojiMode, track: cinderFolderName, trackOpens: trackEmojis }, count: room.count, mode: room.mode, cinder: cinder.connected, cloud: cloud ? cloud.link.connected : 'off',
       room: ROOM_NAME, cloudPhones: cloudPhones.size,
       jam: jam ? { open: jam.open, players: jam.count, title: jam.cfg.title, port: jam.cfg.port } : { error: jamError, file: JAM_FILE },
-      tabClock: tabFollow.source ?? 'none', liveClock: liveClock.state() ?? 'none', link: link ? { ...link.state(), folder: tabFollow.linkFolder ?? null } : process.env.LINK === '1' ? 'not available' : 'off',
+      tabClock: tabFollow.source ?? 'none', liveClock: liveClock.state() ?? 'none',
+      live: liveSet ? { ...liveSet, tracks: liveSet.tracks.length, scenes: liveSet.scenes.length, jamFollows: !!jam?.cfg.liveScale } : 'none', link: link ? { ...link.state(), folder: tabFollow.linkFolder ?? null } : process.env.LINK === '1' ? 'not available' : 'off',
       aggregates: room.aggregates(Date.now()).slice(0, 16).map((v) => Math.round(v * 1000) / 1000),
     }));
     return;

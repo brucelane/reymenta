@@ -30,7 +30,7 @@ export type PhoneMessage =
    *  steps (16ths, a bar = 16), on Live's beat; no notes = the loop stops */
   | { t: 'jr'; n: Array<[number, number, number, number]>; s: number }
   /** this phone's own animation on the projector (2026-12-13, no vote: each person picks theirs): 0 none, 1 eye,
-   *  2 dot, 3 kaleidoscope (ANIMS) */
+   *  2 dot, 3 kaleidoscope, 4 wave, 5 burst, 6 spiral, 7 glitch (ANIMS; 4..7 since 2026-12-29) */
   | { t: 'ja'; k: number }
   /** the Jam's visuals (2026-11-28): this phone's vote for a projector scene (index in jam.json "visuals"), -1 none */
   | { t: 'jv'; s: number };
@@ -66,6 +66,8 @@ export type { JamBeatMsg, JamStateMsg };
 export type ServerMessage =
   /** answer to hello: the phone's slot, place in the grid (0..1) and random name */
   | { t: 'welcome'; slot: number; x: number; y: number; name: { fr: string; en: string }; hue: number; avatar?: number }
+  /** the event (src/room/event.ts): visuals = only the visual roles on the phones; dark = the EBM / industrial look */
+  | { t: 'event'; mode: 'full' | 'visuals'; theme: 'default' | 'dark'; title: string }
   /** the room changed size, or the phone's place moved */
   | { t: 'place'; slot: number; x: number; y: number; count: number }
   /** the show's mode (what the phone screen shows), e.g. "circles", "off" */
@@ -93,8 +95,9 @@ export const MAX_PLACES = 64;
 /** a jam riff (jr): at most 4 bars of 16ths, 128 notes */
 export const MAX_RIFF_STEPS = 64;
 export const MAX_RIFF_NOTES = 256;
-/** the own animations a phone can pick (ja): 0 none, 1 eye, 2 dot, 3 kaleidoscope */
-export const ANIMS = 4;
+/** the own animations a phone can pick (ja): 0 none, 1 eye, 2 dot, 3 kaleidoscope, 4 wave, 5 burst, 6 spiral,
+ *  7 glitch (8 since 2026-12-29, was 4: the shaders decode with the same count, audiencetest/audience-*.glsl) */
+export const ANIMS = 8;
 
 /** Parses and validates a phone message; undefined when it isn't one (anything from a phone is untrusted). */
 export function parsePhoneMessage(raw: string): PhoneMessage | undefined {
