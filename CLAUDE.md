@@ -849,3 +849,10 @@ track's Code tab (role `keys` in localStorage), lpf(700) live-coded to 1400 as b
     Dark: sonar squares, shrapnel, an arm of dashes, torn bars; scene 8 "Chacun": rings, a spark burst, a palette spiral,
     RGB-split bars. Phone: `ANIM_NAMES`/`ANIM_PREVIEW` + SVG previews for spiral and glitch (wave and burst reuse the
     scene ones). Rendered in headless Chrome (WebGL2), not seen in Cinder; an older Android app offers only the first 4.
+- 2026-12-31 (6.12.31.1, on the Dell): **`pnpm print-qr`** (`scripts/print-qr.mjs`): the join QR on paper, an A4 PDF in
+  `../export/qr/<name>.pdf` (+ its .html) through headless Edge/Chrome, black on white: page 1 a poster (title, date, place,
+  "Jouez les visuels / Play the visuals", the QR of https://live.brucelane.fr/, three steps FR/EN), page 2 eight cards to cut
+  out. Defaults = Dark Paca (9 January 2027, `--mode visuals`); `--title --date --place --name --mode full --url` for another
+  night. No code in the QR (SHOW_CODE=none), so the paper never goes stale. Made for Dark Paca the same day; `pnpm show-qr none`
+  rewritten too. How many phones: the room takes 64 (`MAX_PLACES`), Web PubSub Free 20 connections in all (the audience
+  server's included): the Standard resource (`../studies/reymenta-audience.md`, ~€1.5 a day) for more.
